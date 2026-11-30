@@ -26,6 +26,23 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      # 같은 빌드를 포트폴리오(YP.ARC, theypstudio.com)의 /bim-ai-sim/ 폴더에도 올린다.
+      # 저장소 비밀 YPARC_TOKEN(YP.ARC 에 contents 쓰기 권한이 있는 토큰)이 있을 때만 실행
+      - name: Publish to theypstudio.com/bim-ai-sim/
+        env:
+          TOKEN: ${{ secrets.YPARC_TOKEN }}
+          BRANCH: ${{ vars.YPARC_BRANCH || 'v2-redesign' }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "YPARC_TOKEN 없음: 포트폴리오 배포 건너뜀"; exit 0; fi
+          git clone --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/jsuggp1234/YP.ARC.git" yparc
+          rm -rf yparc/bim-ai-sim && mkdir -p yparc/bim-ai-sim && cp -R dist/. yparc/bim-ai-sim/
+          cd yparc
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A bim-ai-sim
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -q -m "BIM·AI 시뮬레이터 업데이트 (bim-ai-sim@${GITHUB_SHA::7})"
+          git push origin "HEAD:$BRANCH"
   deploy:
     needs: build
     runs-on: ubuntu-latest

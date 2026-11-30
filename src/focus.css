@@ -58,3 +58,12 @@
   .s3-rail-sep { width: 1px; height: auto; margin: 6px 3px; }
   .s3-help { right: 8px; top: 52px; transform: none; }
 }
+
+/* 지도 벡터 겹: 확대 배율(--sk = 1/배율)로 굵기를 직접 맞춘다 (iOS에서 검은 덩어리로 보이던 문제).
+   color-mix 대신 rgba로 (지원하지 않는 브라우저에서 채움이 검정으로 떨어지지 않게) */
+.atlas .at-vec path, .atlas .at-vec circle { vector-effect: none !important; }
+.atlas.kr .at-vec .kr-grid { stroke-width: calc(1px * var(--sk, 1)); stroke-dasharray: calc(2px * var(--sk, 1)) calc(4px * var(--sk, 1)); }
+.atlas.kr .at-vec .kr-land { fill: rgba(120, 120, 120, .06); stroke-width: calc(1px * var(--sk, 1)); }
+.atlas.kr .at-vec .kr-dots { stroke: rgba(110, 110, 110, .42); stroke-width: calc(2.4px * var(--sk, 1)); }
+.at-vec .v-gu path { stroke: rgba(120, 120, 120, .45); stroke-width: calc(.8px * var(--sk, 1)); stroke-dasharray: calc(3px * var(--sk, 1)) calc(3px * var(--sk, 1)); }
+.at-vec .v-foot circle { fill: rgba(120, 120, 120, .06); stroke-width: calc(1px * var(--sk, 1)); stroke-dasharray: calc(4px * var(--sk, 1)) calc(3px * var(--sk, 1)); }

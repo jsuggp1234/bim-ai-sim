@@ -74,6 +74,8 @@ export function plan3d(sc) {
   const fp = sc.floors.map(f => (pod > 0 && f.e1 <= pod + 0.1 ? { x0: 1, x1: G.pw - 1, z0: -pd / 2 + 1, z1: pd / 2 - 1 }
     : f.fr ? { x0: G.bx0 + bw * f.fr.x0, x1: G.bx0 + bw * f.fr.x1, z0: -bd / 2 + bd * f.fr.z0, z1: -bd / 2 + bd * f.fr.z1 } : { x0: G.bx0, x1: G.bx1, z0: -bd / 2, z1: bd / 2 }));
   const fh = sc.floors.map(f => f.e1 - f.e0);
+  // 트위스트(층마다 판 회전): 매스 단계의 회전을 그대로. 층 판 가운데를 축으로 돈다
+  const rot = sc.floors.map(f => f.rot || 0), twist = rot.some(a => Math.abs(a) > 1e-3);
   // 층별 기둥 줄: 판이 기준(외곽)과 다르면 그 판에 맞춰 다시 나눈다
   const lin = (a, b, n) => Array.from({ length: n + 1 }, (_, j) => a + (b - a) * j / n);
   const grid = (a, b, base) => (Math.abs(a - base[0]) < 0.5 && Math.abs(b - base[base.length - 1]) < 0.5 ? base : lin(a, b, Math.max(2, Math.round((b - a) / 8.4))));
@@ -81,7 +83,7 @@ export function plan3d(sc) {
   const colsX = fp.map((q, i) => (isPod[i] ? lin(q.x0, q.x1, Math.max(3, Math.round((q.x1 - q.x0) / 8.4))) : grid(q.x0, q.x1, colX)));
   const colsZ = fp.map((q, i) => (isPod[i] ? colZ : grid(q.z0, q.z1, colZ)));
   const ok = [bw, bd, pd, Z, xl, xr].every(Number.isFinite) && sc.floors.every(f => Number.isFinite(f.e0) && Number.isFinite(f.e1));
-  return { bw, bd, pd, Z, xl, xr, colX, colZ, colsX, colsZ, cz, pod, fp, fh, ok };
+  return { bw, bd, pd, Z, xl, xr, colX, colZ, colsX, colsZ, cz, pod, fp, fh, rot, twist, ok };
 }
 
 // ---------- 색 ----------
@@ -272,12 +274,26 @@ export function createSim3D(host, opts = {}) {
   }
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
   const setBox = (o, x0, x1, y0, y1, z0, z1) => { o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); o.scale.set(Math.max(1e-3, Math.abs(x1 - x0)), Math.max(1e-3, Math.abs(y1 - y0)), Math.max(1e-3, Math.abs(z1 - z0))); };
-  const ibox = (im, i, x0, x1, y0, y1, z0, z1, rx = 0, rz = 0) => { if (i >= im.instanceMatrix.count) return; _p.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); _s.set(Math.max(1e-3, Math.abs(x1 - x0)), Math.max(1e-3, Math.abs(y1 - y0)), Math.max(1e-3, Math.abs(z1 - z0))); _q.setFromEuler(_e.set(rx, 0, rz)); _m.compose(_p, _q, _s); im.setMatrixAt(i, _m); };
+  // 트위스트: 건물 부재(userData.tw)는 그 높이의 층 판 가운데를 축으로 층 회전각만큼 돌린다
+  const TWP = new Set(['frame', 'form', 'rebar', 'steel', 'elev', 'skin', 'glaz', 'insul', 'roof', 'hvac', 'fire', 'floor', 'ceil', 'part', 'paint', 'comm']);
+  let TW = null; const _qy = new THREE.Quaternion(), _Y = new THREE.Vector3(0, 1, 0);
+  const twAt = (y) => { const F = TW.f; let lo = 0, hi = F.length - 1; if (y < F[0].e0 - 0.5) return -1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (F[m].e0 <= y) lo = m; else hi = m - 1; } return lo; };
+  const ibox = (im, i, x0, x1, y0, y1, z0, z1, rx = 0, rz = 0) => {
+    if (i >= im.instanceMatrix.count) return;
+    _p.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); _s.set(Math.max(1e-3, Math.abs(x1 - x0)), Math.max(1e-3, Math.abs(y1 - y0)), Math.max(1e-3, Math.abs(z1 - z0))); _q.setFromEuler(_e.set(rx, 0, rz));
+    if (TW && (im.userData.tw || TWP.has(im.userData.wp))) {
+      const k = twAt(_p.y), a = k >= 0 ? TW.rot[k] : 0;
+      if (a) { const q = TW.fp[k], cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, dx = _p.x - cx, dz = _p.z - cz, c = Math.cos(a), sn = Math.sin(a);
+        _p.x = cx + dx * c + dz * sn; _p.z = cz - dx * sn + dz * c; _q.premultiply(_qy.setFromAxisAngle(_Y, a)); }
+    }
+    _m.compose(_p, _q, _s); im.setMatrixAt(i, _m);
+  };
 
   // ---------- 장면 짓기 (sc가 바뀔 때만) ----------
   function build(sc) {
     if (built) { scene.remove(built.root); built.dispose(); }
     const D = plan3d(sc), { G, nb, cond, ids } = sc, NF = sc.NF;
+    TW = D.twist ? { f: sc.floors, rot: D.rot, fp: D.fp } : null;
     const root = new THREE.Group(); scene.add(root);
     const owned = []; // 이 장면이 만든 InstancedMesh (dispose용)
     const byWp = new Map();
@@ -499,6 +515,8 @@ export function createSim3D(host, opts = {}) {
     const fence = [0, 1, 2, 3].map(() => mesh(BOX, fenceM, 'prep'));
     const treeI = inst(CONE, mat(COL.tree), 60, 'land'), trunkI = inst(CYL, mat(COL.trunk), 60, 'land');
     const paveI = inst(BOX, mat(COL.pave), 4, 'land');
+
+    [slabI, colI, shoreI, starterI, cageI, elevI, skinX, skinZ, glazI, insI, parI, pvI, ctI, oduI, rtreeI, sprI, finFloorI, ceilI, partI, paintI, litI, scafI, plankI, railI, fanI].forEach(o => { if (o) o.userData.tw = true; }); // 트위스트를 따라 도는 건물 부재
 
     // 야적장 (자재 더미·가설물): 건물 둘레 빈 땅
     const yard = safe('야적장 만들기', () => buildYard({ root, sc, D }), null);

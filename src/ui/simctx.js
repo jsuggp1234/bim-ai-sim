@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { buildContext } from '../sim/scene/context3d.js';
 import { inPoly, densify } from '../sim/ctxmodel.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { floorParts, formKey } from '../sim/gesture.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
@@ -92,6 +94,8 @@ export function buildSimContext(ctx, opts) {
   // 같은 배치의 다른 동: 반투명 계획 볼륨 + 윤곽
   const planG = new THREE.Group(); planG.name = 'plan-others'; group.add(planG);
   const pm = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6, transparent: true, opacity: 0.5, depthWrite: false });
+  // 층마다 쌓은 판은 서로 겹쳐 뿌옇게 보이지 않도록 깊이를 쓴다
+  const pmG = pm.clone(); pmG.depthWrite = true; pmG.opacity = 0.62;
   const lm = new THREE.LineBasicMaterial({ color: 0x5b5e63, transparent: true, opacity: 0.55 });
   const geos = [];
   let nPlan = 0;
@@ -101,6 +105,25 @@ export function buildSimContext(ctx, opts) {
     const h = b.height || (b.floors && b.floors.length ? b.floors[b.floors.length - 1].y1 : 0); if (!(h > 2)) return;
     const R = b.rect, cs = [[R.u0, R.v0], [R.u1, R.v0], [R.u1, R.v1], [R.u0, R.v1]].map(([u, v]) => F.to(plan.toWorld(u, v)));
     if (cs.some(([x, z]) => x > zone.x0 - 2 && x < zone.x1 + 2 && z > zone.z0 - 2 && z < zone.z1 + 2)) return;
+    // 형태 제스처(셋백·캔틸레버·트위스트 등)가 있으면 같은 판이 이어지는 층끼리 묶어 층마다 실제 판으로 쌓는다
+    if (b.parts && (b.floors || []).some(f => f.g || (f.s && f.s !== 1))) {
+      const pieces = [], fl = b.floors;
+      for (let i = 0; i < fl.length;) {
+        let j = i; const k = formKey(fl[i]); while (j + 1 < fl.length && formKey(fl[j + 1]) === k) j++;
+        const y0 = fl[i].y0 ?? 0, y1 = fl[j].y1 ?? h;
+        if (y1 > y0 + 0.1) floorParts(b, fl[i]).forEach(q => {
+          const c = Math.cos(q.a || 0), sn = Math.sin(q.a || 0), hw = q.w / 2, hd = q.d / 2;
+          const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sv]) => F.to(plan.toWorld(q.cu + su * hw * c - sv * hd * sn, q.cv + su * hw * sn + sv * hd * c)));
+          const gg = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false });
+          gg.rotateX(-Math.PI / 2); gg.translate(0, y0, 0); pieces.push(gg.index ? gg.toNonIndexed() : gg);
+        });
+        i = j + 1;
+      }
+      if (pieces.length) {
+        const g = mergeGeometries(pieces); pieces.forEach(x => x.dispose());
+        if (g) { geos.push(g); const m = new THREE.Mesh(g, pmG); m.renderOrder = 2; planG.add(m); nPlan++; return; }
+      }
+    }
     const sh = new THREE.Shape(cs.map(([x, z]) => new THREE.Vector2(x, -z)));
     const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2); geos.push(g);
     const m = new THREE.Mesh(g, pm); m.renderOrder = 2; planG.add(m);
@@ -111,6 +134,6 @@ export function buildSimContext(ctx, opts) {
   return {
     group, mask, labels, frame: F,
     stats: { ...c3.stats, plan: nPlan, shift: F.shift },
-    dispose() { c3.dispose(); maskG.dispose(); maskM.dispose(); pm.dispose(); lm.dispose(); geos.forEach(g => g.dispose()); },
+    dispose() { c3.dispose(); maskG.dispose(); maskM.dispose(); pm.dispose(); pmG.dispose(); lm.dispose(); geos.forEach(g => g.dispose()); },
   };
 }
