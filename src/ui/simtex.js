@@ -65,19 +65,46 @@ const KINDS = {
     return c;
   }],
   // 아스팔트: 검은 결합재 속 밝은 골재 + 바퀴 자국 얼룩
-  asph: [512, 6, (N) => {
+  // + 균열(실금·거북등) · 보수 덧씌움 자국 · 기름 얼룩 · 껌·때 점
+  asph: [1024, 12, (N) => {
     const f = fbm(51, 3), f2 = fbm(53, 48, 2);
-    return paint(N, (px, py) => { const g = hash2(px, py, 9), spk = g > 0.93 ? 0.18 : g < 0.05 ? -0.12 : 0; const v = 0.86 + (f(px, py, N) - 0.5) * 0.14 + (f2(px, py, N) - 0.5) * 0.08 + spk; return grey(v); }).c;
+    const { c, x } = paint(N, (px, py) => { const g = hash2(px, py, 9), spk = g > 0.93 ? 0.18 : g < 0.05 ? -0.12 : 0; const v = 0.86 + (f(px, py, N) - 0.5) * 0.14 + (f2(px, py, N) - 0.5) * 0.08 + spk; return grey(v); });
+    const H = (i, k) => hash2(i, k, 211);
+    // 보수 자국 (사각 덧씌움: 조금 더 검거나 바랜 색 + 테두리 실런트)
+    for (let i = 0; i < 7; i++) { const w = 60 + H(i, 1) * 200, h = 40 + H(i, 2) * 140, X = H(i, 3) * (N - w), Y = H(i, 4) * (N - h), d = H(i, 5) < 0.6; x.fillStyle = d ? 'rgba(18,18,20,.32)' : 'rgba(220,220,215,.12)'; x.fillRect(X, Y, w, h); x.strokeStyle = 'rgba(10,10,10,.5)'; x.lineWidth = 2.2; x.strokeRect(X, Y, w, h); }
+    // 기름·물 얼룩
+    for (let i = 0; i < 22; i++) { const X = H(i, 11) * N, Y = H(i, 12) * N, r = 6 + H(i, 13) * 34, g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(10,10,12,${0.18 + H(i, 14) * 0.25})`); g.addColorStop(1, 'rgba(10,10,12,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(X, Y, r, r * (0.5 + H(i, 15) * 0.6), H(i, 16) * 3, 0, Math.PI * 2); x.fill(); }
+    // 균열: 갈라지며 뻗는 실금
+    x.lineCap = 'round';
+    const crack = (X, Y, a, L, w, k) => { x.beginPath(); x.moveTo(X, Y); let px = X, py = Y; for (let j = 0; j < L; j++) { a += (hash2(k, j, 77) - 0.5) * 0.9; px += Math.cos(a) * 7; py += Math.sin(a) * 7; x.lineTo(px, py); if (hash2(k, j, 79) < 0.06 && w > 0.8) crack(px, py, a + (hash2(k, j, 81) - 0.5) * 2.4, L * 0.4, w * 0.6, k * 31 + j); } x.strokeStyle = `rgba(12,12,12,${0.55})`; x.lineWidth = w; x.stroke(); };
+    for (let i = 0; i < 14; i++) crack(H(i, 21) * N, H(i, 22) * N, H(i, 23) * 6.28, 14 + H(i, 24) * 40, 1.2 + H(i, 25) * 1.6, i + 1);
+    // 거북등 균열 한 곳
+    { const X0 = H(1, 31) * (N - 160), Y0 = H(1, 32) * (N - 120); x.strokeStyle = 'rgba(12,12,12,.45)'; x.lineWidth = 1.1; for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) { const X = X0 + i * 18 + H(i, j) * 8, Y = Y0 + j * 18 + H(j, i) * 8; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + 16 + H(i + 9, j) * 6, Y + (H(i, j + 9) - 0.5) * 8); x.lineTo(X + 10, Y + 18); x.stroke(); } }
+    // 껌·때 점
+    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${H(i, 41) < 0.5 ? '30,30,30' : '200,200,195'},${0.15 + H(i, 42) * 0.25})`; x.beginPath(); x.arc(H(i, 43) * N, H(i, 44) * N, 1 + H(i, 45) * 2.2, 0, 6.3); x.fill(); }
+    return c;
   }],
   // 보도블록 0.3m (줄눈 + 블록마다 다른 색)
-  paver: [512, 2.4, (N) => {
-    const f = fbm(61, 8);
-    return paint(N, (px, py) => {
-      const i = Math.floor(px / 64), j = Math.floor(py / 64), t = (hash2(i, j, 13) - 0.5) * 0.1, gx = px % 64, gy = py % 64;
-      let v = 0.93 + t + (f(px, py, N) - 0.5) * 0.08 + (hash2(px, py, 2) - 0.5) * 0.04;
-      if (gx < 2 || gy < 2) v *= 0.72; else if (gx > 61 || gy > 61) v *= 0.92;
-      return [v, v * 0.99, v * 0.97];
-    }).c;
+  // 보도블록 0.2 × 0.3m (엇갈려 깐 인터로킹) · 블록마다 색 · 깨진 블록 · 다시 깐 블록 · 껌·얼룩 · 줄눈 이끼
+  paver: [1024, 4.8, (N) => {
+    const f = fbm(61, 8), f2 = fbm(63, 3);
+    const BW = 64, BH = 43;
+    const { c, x } = paint(N, (px, py) => {
+      const j = Math.floor(py / BH), o = (j % 2) * BW / 2, i = Math.floor((px + o) / BW), gx = (px + o) % BW, gy = py % BH;
+      const h = hash2(i, j, 13), red = hash2(i, j, 17) < 0.12, t = (h - 0.5) * 0.12;
+      let v = 0.92 + t + (f(px, py, N) - 0.5) * 0.08 + (hash2(px, py, 2) - 0.5) * 0.05 - (f2(px, py, N) - 0.5) * 0.12;
+      if (hash2(i, j, 19) < 0.04) v *= 0.82; // 다시 깐 블록 (색이 다르다)
+      let r = v, g = v * 0.985, b = v * 0.965; if (red) { r = v * 0.95; g = v * 0.78; b = v * 0.7; }
+      if (gx < 2 || gy < 2) { const m = hash2(px >> 3, py >> 3, 5) < 0.2; r *= 0.66; g *= m ? 0.74 : 0.68; b *= 0.64; } else if (gx > BW - 3 || gy > BH - 3) { r *= 0.92; g *= 0.92; b *= 0.92; }
+      return [r, g, b];
+    });
+    const H = (i, k) => hash2(i, k, 311);
+    // 깨진 블록: 갈라진 금 + 이 빠진 모서리
+    for (let k = 0; k < 18; k++) { const j = Math.floor(H(k, 1) * (N / BH)), o = (j % 2) * BW / 2, i = Math.floor(H(k, 2) * (N / BW)), X = i * BW - o, Y = j * BH; x.strokeStyle = 'rgba(20,18,16,.6)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(X + H(k, 3) * BW, Y); x.lineTo(X + H(k, 4) * BW, Y + BH * 0.5); x.lineTo(X + H(k, 5) * BW, Y + BH); x.stroke(); if (H(k, 6) < 0.5) { x.fillStyle = 'rgba(40,36,32,.55)'; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + 14, Y); x.lineTo(X, Y + 11); x.fill(); } }
+    // 껌 자국 · 물 얼룩 · 낙엽 얼룩
+    for (let i = 0; i < 340; i++) { x.fillStyle = `rgba(${H(i, 11) < 0.7 ? '60,58,55' : '235,232,225'},${0.18 + H(i, 12) * 0.25})`; x.beginPath(); x.arc(H(i, 13) * N, H(i, 14) * N, 1.2 + H(i, 15) * 2.6, 0, 6.3); x.fill(); }
+    for (let i = 0; i < 10; i++) { const X = H(i, 21) * N, Y = H(i, 22) * N, r = 20 + H(i, 23) * 60, g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, 'rgba(60,52,40,.22)'); g.addColorStop(1, 'rgba(60,52,40,0)'); x.fillStyle = g; x.beginPath(); x.arc(X, Y, r, 0, 6.3); x.fill(); }
+    return c;
   }],
   // 철재: 압연 결 + 얼룩
   steel: [256, 2, (N) => {

@@ -65,6 +65,43 @@ vec4 facadeMask(vec2 m, float pat, float fh, float sd, vec2 fw) {
   float lit = step(0.56, fh21(vec2(floor(m.x / bay), fl) + sd * 17.13));
   return vec4(mix(avg, g, k), mix(0.16, lit, k), mix(bavg, band, k), mix(avg * 0.25, spd, k));
 }
+// 간판: 상가 층 간판 띠 + 상업 건물 1~3층 세로·가로 간판 (색 판 + 흰 글자 덩어리). 반환 rgb, a
+vec4 signMask(vec2 m, float pat, float fh, float sd, vec2 fw) {
+  if (pat < 0.5 || pat > 6.5 || (pat > 4.5 && pat < 5.5)) return vec4(0.0);
+  float fl = floor(m.y / fh); float y = m.y - fl * fh;
+  float v2 = fract(sd * 3.71 + 0.37), v4 = fract(sd * 5.31 + 0.19);
+  bool store = fl < 0.5 && ((pat > 3.5 && pat < 4.5 && v2 < 0.62) || (pat > 0.5 && pat < 1.5 && v2 < 0.22) || (pat > 5.5 && pat < 6.5 && v2 < 0.2) || (pat > 2.5 && pat < 3.5));
+  bool tenant = pat > 3.5 && pat < 4.5 && fl > 0.5 && fl < 3.5 && v4 < 0.7; // 근린상가 2~4층: 학원·병원·부동산 간판
+  if (!store && !tenant) return vec4(0.0);
+  float bay = store ? 3.0 + 1.6 * fract(sd * 11.9 + 0.73) : 4.0 + 2.0 * v4;
+  float cell = floor(m.x / bay), u = m.x - cell * bay;
+  float h = fh21(vec2(cell, fl) + sd * 5.7);
+  if (tenant && h < 0.35) return vec4(0.0);
+  float a; vec2 tq;
+  if (store) { a = fbox(y, fh - 0.92, fh - 0.12, fw.y) * fbox(u, 0.15, bay - 0.15, fw.x); tq = vec2(u - 0.15, y - (fh - 0.92)); }
+  else if (h > 0.72) { a = fbox(u, bay * 0.5 - 0.35, bay * 0.5 + 0.35, fw.x) * fbox(y, 0.3, fh - 0.25, fw.y); tq = vec2(u - bay * 0.5 + 0.35, y - 0.3); } // 세로 간판
+  else { a = fbox(y, fh * 0.62, fh - 0.2, fw.y) * fbox(u, 0.2, bay - 0.2, fw.x); tq = vec2(u - 0.2, y - fh * 0.62); }
+  if (a < 0.01) return vec4(0.0);
+  float c = fh21(vec2(cell * 1.7, fl + 3.1) + sd);
+  vec3 col = c < 0.18 ? vec3(0.78, 0.1, 0.14) : c < 0.34 ? vec3(0.12, 0.36, 0.7) : c < 0.48 ? vec3(0.05, 0.45, 0.32) : c < 0.6 ? vec3(0.93, 0.66, 0.12) : c < 0.72 ? vec3(0.94, 0.93, 0.9) : c < 0.84 ? vec3(0.45, 0.25, 0.55) : vec3(0.12, 0.12, 0.13);
+  vec3 ink = c > 0.6 && c < 0.72 ? vec3(0.15, 0.2, 0.55) : vec3(0.97);
+  // 글자 덩어리: 0.55m 칸에 획 모양 상자들
+  vec2 q = tq / 0.55; vec2 ci = floor(q), cf = fract(q);
+  float ch = step(0.3, fh21(ci + vec2(cell, fl) * 3.3 + sd)) * fbox(cf.x, 0.14, 0.86, 0.05) * fbox(cf.y, 0.18, 0.82, 0.05);
+  float stroke = max(fbox(cf.y, 0.45, 0.58, 0.04), step(0.5, fh21(ci * 1.3 + sd)) * fbox(cf.x, 0.42, 0.56, 0.04));
+  float t = ch * stroke * step(0.5, ci.x) * step(ci.x, floor((store ? bay - 0.3 : bay) / 0.55) - 1.5);
+  float far = clamp(max(fw.x, fw.y) * 6.0, 0.0, 1.0);
+  return vec4(mix(mix(col, ink, t), mix(col, ink, 0.25), far), a);
+}
+// 세월: 창 밑 빗물 자국 · 아래쪽 때 · 칠 얼룩 · 옥상 밑 검은 줄. 반환 0(새것)~1(어둡게)
+float ageMask(vec2 m, float fh, float sd) {
+  float age = fract(sd * 13.37 + 0.21); age = age * age;
+  float col = fh21(vec2(floor(m.x / 0.9), sd * 3.0));
+  float streak = step(0.55, col) * smoothstep(0.0, 1.0, fract(m.y / fh)) * (0.5 + 0.5 * fh21(vec2(floor(m.x / 0.3), floor(m.y / fh))));
+  float blot = smoothstep(0.55, 0.9, fh21(floor(m / vec2(5.0, 3.5)) + sd * 1.3)) * 0.6;
+  float ground = 1.0 - smoothstep(0.0, 1.6, m.y);
+  return clamp(age * (streak * 0.55 + blot) + ground * 0.6, 0.0, 1.0);
+}
 `;
 
 // 외피 색 섞기 (fragment): diffuseColor를 바꾸고 야간 불빛을 더한다
@@ -89,6 +126,18 @@ const MIX = /* glsl */`
     vec3 wall = mix(base, base * 0.8 + uFrame * 0.08, FM.z);
     vec3 col = mix(wall, glass, clamp(FM.x, 0.0, 1.0));
     col = mix(col, glass * 0.62 + base * 0.12, clamp(FM.w, 0.0, 1.0));
+    #ifndef FAC_PROJECT
+    if (st < 4.5) {
+      // 오래된 건물: 빗물 자국·때·얼룩 (유리는 덜)
+      float ag = ageMask(vFm.xy, max(vFac.y, 2.5), vFac.w) * vFm.z;
+      col *= 1.0 - ag * mix(0.22, 0.06, clamp(FM.x, 0.0, 1.0));
+      col = mix(col, col * vec3(1.02, 0.98, 0.9), ag * 0.4);
+      vec4 SG = signMask(vFm.xy, vFac.x, max(vFac.y, 2.5), vFac.w, fwidth(vFm.xy)) * vFm.z;
+      col = mix(col, SG.rgb, SG.a);
+      totalEmissiveRadiance += SG.rgb * SG.a * (0.06 + uNight * 0.9);
+      FM.x *= 1.0 - SG.a;
+    }
+    #endif
     diffuseColor.rgb = col;
     // 유리: 매끈하고 하늘을 비춘다 (커튼월은 더 강하게). 벽은 무광 도장
     float gl = clamp(FM.x + FM.w * 0.6, 0.0, 1.0);

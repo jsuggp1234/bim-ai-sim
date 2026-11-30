@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { buildPeople, crewAt, PED_LOOK } from './crew3d.js';
 import { waterSurface } from '../sim/scene/water.js';
 import { buildTraffic } from './traffic3d.js';
+import { buildStreetDetail } from './street3d.js';
 import { speciesGeometries, pickSpecies, STREET_SP } from '../sim/scene/context3d.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -54,8 +55,17 @@ function facadeTex(kind, seed, vr = 0) {
       x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(ox - 5, oy + wh + 5, ww + 10, 3); // 창 밑 그늘
     }
   }
+  // 세월: 창 모서리에서 흘러내린 빗물 자국 · 칠이 바랜 얼룩 · 보수 도장 · 실금
+  if (kind !== 'office') {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 3; k++) {
+      if (R() < 0.45) continue; const X0 = i * S + 20 + R() * (S - 40), Y0 = j * S + 80 + R() * 10, L = 20 + R() * 60, w = 2 + R() * 5;
+      const g = x.createLinearGradient(0, Y0, 0, Y0 + L); g.addColorStop(0, `rgba(45,40,34,${0.18 + R() * 0.2})`); g.addColorStop(1, 'rgba(45,40,34,0)'); x.fillStyle = g; x.fillRect(X0, Y0, w, L);
+    }
+    for (let k = 0; k < 9; k++) { const X0 = R() * N, Y0 = R() * N, r = 20 + R() * 70, g = x.createRadialGradient(X0, Y0, 0, X0, Y0, r); const lt = R() < 0.35; g.addColorStop(0, lt ? 'rgba(255,255,250,.12)' : `rgba(60,54,46,${0.06 + R() * 0.08})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X0 - r, Y0 - r, 2 * r, 2 * r); }
+    x.strokeStyle = 'rgba(40,36,32,.35)'; x.lineWidth = 1; for (let k = 0; k < 5; k++) { let X0 = R() * N, Y0 = R() * N; x.beginPath(); x.moveTo(X0, Y0); for (let q = 0; q < 6; q++) { X0 += (R() - 0.5) * 16; Y0 += 6 + R() * 10; x.lineTo(X0, Y0); } x.stroke(); }
+  }
   // 빗물 얼룩 · 오염 (아래로 갈수록)
-  const g2 = x.createLinearGradient(0, 0, 0, N); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(40,36,30,.08)'); x.fillStyle = g2; x.fillRect(0, 0, N, N);
+  const g2 = x.createLinearGradient(0, 0, 0, N); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(40,36,30,.16)'); x.fillStyle = g2; x.fillRect(0, 0, N, N);
   const mk = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
   return { map: mk(ca, true), rm: mk(cb, false) };
 }
@@ -160,6 +170,10 @@ export function buildCity(X) {
   }
   // 볼라드 (보도 끝)
   { const bo = inst(CYL, mat(0x5f6066), 40, null); let n = 0; for (let z = zx - 2.4; z <= zx + 2.4; z += 1.2) { ibox(bo, n++, C.curb - 0.45, C.curb - 0.25, 0.18, 1, z - 0.1, z + 0.1); ibox(bo, n++, C.road[1] + 0.25, C.road[1] + 0.45, 0.18, 1, z - 0.1, z + 0.1); } bo.count = Math.min(n, bo.instanceMatrix.count); }
+
+  // ---------- 가로 디테일: 전신주·전선 · 쓰레기 · 가로 시설물 · 노면 표시 · 인접 건물 간판·실외기 (street3d.js) ----------
+  const detail = buildStreetDetail(X, { C, ZC, zx, pd, nb, R });
+  detail.labels.forEach(l => labels.push(l));
 
   // ---------- 도로 밑 매설물 (뒤쪽 절반, 단면에 원으로 보인다) ----------
   const utI = new Map();
@@ -286,7 +300,7 @@ export function buildCity(X) {
   // 사람 (작업자 · 보행자): 관절 있는 모형 (crew3d.js)
   const people = buildPeople({ root }, 160);
   // 보행자 상태 (위치·속도·걸음 위상)
-  const peds = Array.from({ length: 16 }, (_, i) => { const sp = 1.12 + ((i * 0.618) % 1) * 0.45; return { dir: i % 4 < 2 ? 1 : -1, sp, v: sp, s: ((i * 0.137) % 1) * 2 * ZC, ph: i * 3.1, lat: (i * 0.37) % 1, mv: true, chg: -9 }; });
+  const peds = Array.from({ length: C.kind === 'urban' ? 38 : 20 }, (_, i) => { const sp = 1.12 + ((i * 0.618) % 1) * 0.45; return { dir: i % 4 < 2 ? 1 : -1, sp, v: sp, s: ((i * 0.137) % 1) * 2 * ZC, ph: i * 3.1, lat: (i * 0.37) % 1, mv: true, chg: -9 }; });
   let pedT = null;
   // 차로 점용 콘 · 안내판
   const coneI = inst(CONE, mat(0xff7a1a, { em: 0.2 }), 80, null), barI = inst(BOX, mat(0xffffff, { em: 0.3 }), 6, null);
@@ -351,7 +365,7 @@ export function buildCity(X) {
   }
   return {
     frame, offices, labels, laneX, ZC, zx, surfs, ground, zone, zoneReal, setReal, get real() { return realOn; }, gate: { x: gx, z0: gz0, z1: gz1 },
-    dispose() { people.dispose(); geos.forEach(g => g.dispose()); texs.forEach(t => t.dispose()); mats2.forEach(m => m.dispose()); },
+    dispose() { detail.dispose(); people.dispose(); geos.forEach(g => g.dispose()); texs.forEach(t => t.dispose()); mats2.forEach(m => m.dispose()); },
   };
 }
 const lerp = (a, b, t) => a + (b - a) * t;
