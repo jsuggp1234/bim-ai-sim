@@ -49,6 +49,7 @@ export function mount(root) {
     <div class="float f-leg" id="x-legend"></div>
     <div class="pickcard" id="x-pick" hidden></div>
   </section>
+  <div class="to-next"><a class="btn acc big" href="#/method">Method로 넘어가기 <span class="ar">→</span></a></div>
   <div class="wrap">
     <section class="sx-sec">${sub('03.1', '동·설비 목록', '행에 마우스를 올리면 3D에서 강조합니다.')}
       <div class="panel"><div class="tw"><table id="x-table"></table></div></div></section>

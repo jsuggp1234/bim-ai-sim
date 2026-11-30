@@ -117,7 +117,7 @@ export function createSim3D(host, opts = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const wrap = document.createElement('div'); wrap.className = 's3';
   wrap.innerHTML = `<div class="s3-hud"><span class="s3-c"></span><b class="s3-t"></b></div><div class="s3-hud r"><span class="s3-d"></span><b class="s3-day"></b></div><div class="s3-now" hidden></div><div class="s3-ff" hidden></div>
-    <div class="s3-lbs"></div><div class="s3-mks"></div><div class="s3-help" hidden>드래그 회전 · 휠/두 손가락 확대 · 우클릭 이동 · 사람을 누르면 이야기를 들어요</div><div class="s3-attr" hidden></div><div class="s3-rail" role="toolbar" aria-label="3D 보기"><button type="button" data-v3="all" aria-pressed="true" title="전체 보기" aria-label="전체 보기">${icon('whole')}</button><button type="button" data-v3="focus" aria-pressed="false" title="작업 부위" aria-label="작업 부위">${icon('focus')}</button><button type="button" data-v3="life" aria-pressed="false" title="현장 사람들" aria-label="현장 사람들">${icon('people')}</button><i class="s3-rail-sep" aria-hidden="true"></i><button type="button" data-ui3="lb" aria-pressed="false" title="이름표" aria-label="장비·사람 이름표">${icon('tag')}</button><button type="button" data-ui3="now" aria-pressed="false" title="지금 작업" aria-label="지금 작업 정보">${icon('hard')}</button><button type="button" data-ui3="help" aria-pressed="false" title="조작법" aria-label="조작법">${icon('help')}</button></div>
+    <div class="s3-lbs"></div><div class="s3-mks"></div><div class="s3-help" hidden>드래그 회전 · 휠/두 손가락 확대 · 우클릭 이동 · 사람을 누르면 이야기를 들어요</div><div class="s3-attr" hidden></div><div class="s3-rail" role="toolbar" aria-label="3D 보기"><button type="button" data-v3="all" aria-pressed="true" title="전체 보기" aria-label="전체 보기">${icon('whole')}</button><button type="button" data-v3="focus" aria-pressed="false" title="작업 부위" aria-label="작업 부위">${icon('focus')}</button><button type="button" data-v3="life" aria-pressed="false" title="현장 사람들" aria-label="현장 사람들">${icon('people')}</button><i class="s3-rail-sep" aria-hidden="true"></i><button type="button" data-ui3="cut" aria-pressed="false" title="단면 보기 (앞쪽 땅·건물 반을 비워 속을 봅니다)" aria-label="단면 보기">${icon('cut')}</button><button type="button" data-ui3="lb" aria-pressed="false" title="이름표" aria-label="장비·사람 이름표">${icon('tag')}</button><button type="button" data-ui3="now" aria-pressed="false" title="지금 작업" aria-label="지금 작업 정보">${icon('hard')}</button><button type="button" data-ui3="help" aria-pressed="false" title="조작법" aria-label="조작법">${icon('help')}</button></div>
     <div class="s3-talk" role="dialog" aria-label="현장 사람과 대화" hidden><div class="s3-tk-h"><i class="s3-tk-av" aria-hidden="true"></i><div class="s3-tk-who"><b class="s3-tk-n"></b><span class="s3-tk-m"></span></div><button type="button" class="s3-tk-x" aria-label="대화 닫기">×</button></div><p class="s3-tk-l" aria-live="polite"></p><div class="s3-tk-f"><span class="s3-tk-i"></span><button type="button" class="s3-tk-p">‹ 이전</button><button type="button" class="s3-tk-nx">다음 ›</button></div></div>`;
   wrap.prepend(renderer.domElement);
   host.appendChild(wrap);
@@ -218,7 +218,7 @@ export function createSim3D(host, opts = {}) {
   ctl.addEventListener('start', () => { userMoved = true; });
   // 시점: 전체 보기(기본, 현장·건물 전체를 고정 시점으로) · 작업 부위(작업 전선을 따라감) · 현장 사람들(현장사무소·휴게실·TBM 마당). 다시 누르면 시점을 되돌린다
   // 화면 위 글은 기본으로 숨기고 아이콘으로 켠다 (이름표 · 지금 작업 · 조작법)
-  const ui3 = { lb: false, now: false, help: false };
+  const ui3 = { lb: false, now: false, help: false, cut: false };
   try { Object.assign(ui3, JSON.parse(localStorage.getItem('bim.s3ui') || '{}')); } catch { /* 저장소 없음 */ }
   ui3.help = false;
   const paintUi3 = () => {
@@ -227,7 +227,7 @@ export function createSim3D(host, opts = {}) {
   };
   wrap.querySelectorAll('[data-ui3]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.ui3; ui3[k] = !ui3[k]; paintUi3();
-    try { localStorage.setItem('bim.s3ui', JSON.stringify({ lb: ui3.lb, now: ui3.now })); } catch { /* 저장소 없음 */ }
+    try { localStorage.setItem('bim.s3ui', JSON.stringify({ lb: ui3.lb, now: ui3.now, cut: ui3.cut })); if (k === 'cut') lastWp = null; } catch { /* 저장소 없음 */ }
   }));
   paintUi3();
   let viewMode = 'all';
@@ -548,11 +548,11 @@ export function createSim3D(host, opts = {}) {
         const yTop = Math.min(-L.a, -dug); u.visible = yTop > -L.b + 0.01; if (u.visible) setBox(u, 0, pw, -L.b, yTop, -pd / 2, 0);
       });
       // 지하 공종: 앞쪽 흙·지표는 반투명 (twin의 front 불투명도), 지하수위·지층선을 보인다
-      const underV = UNDER_WPS.has(wpId), seeV = underV && !lifeV;
+      const underV = UNDER_WPS.has(wpId), cutOn = !!st.cut, seeV = underV && !lifeV && cutOn; // 단면 보기(아이콘)를 켰을 때만 앞쪽 흙·지표를 반투명하게
       front.forEach(o => { o.visible = true; });
       pitLid.visible = dug < 0.6;
-      const gwOn = underV && cond.gw < sc.dv && cond.gw > SURF;
-      gwLine.visible = gwOn; bnd.visible = underV; gwPl.forEach(o => { o.visible = gwOn; });
+      const gwOn = seeV && cond.gw < sc.dv && cond.gw > SURF;
+      gwLine.visible = gwOn; bnd.visible = seeV; gwPl.forEach(o => { o.visible = gwOn; });
       // 조사
       const target = Math.min(sc.dv - 2, Math.max(depth * 1.6, cond.rockDepth + 3));
       let nb2 = 0, nr = 0;
@@ -794,7 +794,7 @@ export function createSim3D(host, opts = {}) {
         // 작업조 이름표 (멀리서도 무슨 일을 몇 명이 하는지): 사람이 셋 이상인 조만
         if (ws.length >= 3 && ARCH[kind]) crewTags.push({ t: `${ARCH[kind].n} · ${ws.length}명`, p: [ws.reduce((s, w) => s + w.x, 0) / ws.length, y + 2.6, ws.reduce((s, w) => s + w.z, 0) / ws.length], cls: 'eq crew', n: ws.length });
       };
-      const cutNow = CUT_WPS.has(wpId);
+      const cutNow = cutOn && CUT_WPS.has(wpId);
       const stageKind = (sg) => (sg === 0 ? (steelF ? 'steel' : 'form') : sg === 1 ? 'rebar' : sg === 2 ? 'pour' : 'cure');
       if (active) {
         // 골조 전체를 볼 때는 층 사이클의 단계(거푸집 → 철근 → 타설 → 양생)를 따라 작업조가 바뀐다
@@ -900,7 +900,7 @@ export function createSim3D(host, opts = {}) {
       byWp.forEach((list, wp) => { const on = wp === wpId || (wpId === 'mep' && sys[wp]) || (wpId === 'conc' && (wp === 'pour')); const dm = !on && dimSet && dimSet.has(wp); list.forEach(o => { const b = o.userData.base; let m = on ? accOf(b) : dm ? dimOf(b) : b; if (!on && ghostAbove && b.userData.above) m = dimOf(b); else if (!on && cutNow && SKIN_WPS.has(wp)) m = ghostOf(b, 0.1); if (o.material !== m) o.material = m; }); });
       // 앞쪽 절반 복제본: 지하 공종에서는 흙·지표·흙막이를 반투명하게. 흙 덩어리 뒤쪽은 공법이 투시를 켰을 때만 흐리게
       // 역타 1층 바닥판: 지하를 보는 공종에서는 반투명 (그 밑 굴착·지하 골조가 보이게)
-      if (underV && wpId !== 'support') tdSlab.material = ghostOf(tdSlab.material, 0.22);
+      if (seeV && wpId !== 'support') tdSlab.material = ghostOf(tdSlab.material, 0.22);
       city.surfs.forEach(o => { const b = o.userData.sbase || (o.userData.sbase = o.material), m = seeV ? ghostOf(b, 0.32) : b; if (o.material !== m) o.material = m; });
       twins.forEach(t => {
         const o = t.userData.src; let v = o.visible; for (let q = o.parent; v && q && q !== root; q = q.parent) v = q.visible;
@@ -1045,14 +1045,14 @@ export function createSim3D(host, opts = {}) {
     const win = winFor(sc, wpId), lens = lensAt(sc, wpId, p), tau = lens.tau;
     // 골조 전체를 자세히 볼 때 '지금 작업'은 층 사이클의 단계(거푸집 → 철근 → 타설 → 양생)를 따른다
     if (wpId === 'frame' && lens.lens && st.step && lens.kind !== 'ff') { const sg = lens.fr < 0.35 ? 0 : lens.fr < 0.6 ? 1 : lens.fr < 0.78 ? 2 : 3, steelF = ['steel', 'hybrid', 'stick', 'truss', 'module'].includes(sc.ids.frame); st = { ...st, step: { ...st.step, a: sg === 0 ? (steelF ? 'steel' : 'form') : sg === 1 ? 'rebar' : sg === 2 ? 'pour' : 'cure', k: sg, n: 4 } }; }
-    const fres = safe(`장면 진행 (${wpId})`, () => built.frameAt({ wpId, tau, T, step: st.step, life: viewMode === 'life', lens }), null);
+    const fres = safe(`장면 진행 (${wpId})`, () => built.frameAt({ wpId, tau, T, step: st.step, life: viewMode === 'life', lens, cut: !!ui3.cut }), null);
     curTau = tau; curWp = wpId; picks = fres && fres.picks ? fres.picks : [];
     if (window.__S3DEBUG) window.__s3picks = picks;
     // 대화 중인 사람 발밑 고리 · 머리 위 이름
     const selP = talk ? picks.find(q => q.id === talk.id) : null;
     selRing.visible = !!selP; if (selP) { selRing.position.set(selP.p[0], selP.g + 0.06, selP.p[2]); const s = 1 + 0.08 * Math.sin(T * 5); selRing.scale.set(s, s, s); }
     // 시점: 전체 보기는 현장·건물 전체를 한 화면에 고정, 작업 부위는 2D 카메라가 보는 범위를 따라간다
-    const under = UNDER_WPS.has(wpId), cutV = CUT_WPS.has(wpId);
+    const under = UNDER_WPS.has(wpId) && !!ui3.cut, cutV = CUT_WPS.has(wpId) && !!ui3.cut, underReal = UNDER_WPS.has(wpId) && !ui3.cut;
     const now = performance.now(), dt = Math.min(0.25, (now - (follow.tl || now)) / 1000); follow.tl = now;
     if (viewMode === 'life' && built.lifeB) {
       // 현장 사람들: 현장 앞 사무소 단지(사무소 · 휴게실 · TBM 마당)를 앞·대로 쪽에서 비스듬히 내려다본다
@@ -1085,7 +1085,7 @@ export function createSim3D(host, opts = {}) {
         lastWp = wpId; userMoved = false;
         const far = MEPS.includes(wpId) ? 1.7 : ROOMS.includes(wpId) ? 1.35 : 1.05;
         const dist = clamp(span / (2 * Math.tan(cam.fov * Math.PI / 360)) / cam.aspect * far, 20, 1400);
-        const dir = new THREE.Vector3(under ? 0.42 : cutV ? 0.38 : 0.62, under ? 0.2 : cutV ? 0.3 : 0.42, 1).normalize();
+        const dir = new THREE.Vector3(under ? 0.42 : cutV ? 0.38 : 0.62, under ? 0.2 : cutV ? 0.3 : underReal ? 0.9 : 0.42, 1).normalize(); // 실제 보기에서 땅속 공종은 위에서 굽어봐 터 안이 보이게
         follow.t.copy(tgt); follow.has = true;
         if (!st.instant && ctl.target.lengthSq() > 0) { follow.anim = { t0: performance.now(), from: { p: cam.position.clone(), t: ctl.target.clone() }, to: { p: tgt.clone().addScaledVector(dir, dist), t: tgt.clone() } }; }
         else { ctl.target.copy(tgt); cam.position.copy(tgt.clone().addScaledVector(dir, dist)); }
