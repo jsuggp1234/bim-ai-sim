@@ -1979,3 +1979,8 @@ body[data-page="method"] .guide { display: none; }
 .md .md-groups dd { margin: 2px 0 0; font-size: var(--t-m, 16px); font-variant-numeric: tabular-nums; }
 .md .warn-t { color: var(--warn); }
 .md .btn.dis { opacity: .45; }
+.md .md-row { display: flex; gap: 8px; align-items: center; }
+.md .md-row input { flex: 1; min-width: 0; padding: 7px 9px; font: inherit; font-size: var(--t-s, 13px); background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.md .md-key summary { cursor: pointer; font-size: var(--t-xs, 11px); color: var(--muted); }
+.md .md-key[open] { display: grid; gap: 6px; }
+.md .md-note { margin: 0; font-size: var(--t-xs, 12px); color: var(--ink); line-height: 1.5; }
