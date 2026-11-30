@@ -9,6 +9,7 @@ import { programFor } from '../sim/siting.js';
 import { siteById } from '../sim/kr-sites.js';
 import { head, escH } from '../ui/sys.js';
 import { costBenchHTML, confHTML } from '../ui/benchcard.js';
+import { priceRows, parsePriceCSV, bidRows, basisOf } from '../sim/pricebook.js';
 
 export const title = '06 5D 예산';
 
@@ -62,8 +63,9 @@ export function mount(root) {
     <aside class="panel" id="b-ctl" aria-label="단가와 비율">
       <div class="grp"><div class="sec-h" style="margin:0"><span class="label-sm">공종 단가</span><button class="chipbtn" id="b-reset" type="button">기본값</button></div></div>
       <div class="grp" id="b-unit"></div>
+      <div class="grp"><span class="label-sm">내 단가표</span><p class="hint" style="margin:6px 0">단가표 CSV를 받아 '단가' 열만 사무소 단가로 고쳐 다시 불러오면 모든 계산이 그 단가로 바뀝니다. 항목마다 근거와 기준일이 들어 있습니다.</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn ghost" type="button" id="b-pb-out">단가표 CSV 받기</button><label class="btn ghost" style="cursor:pointer">단가표 불러오기<input type="file" id="b-pb-in" accept=".csv,text/csv" hidden></label></div><p class="hint" id="b-pb-msg" role="status" style="margin-top:6px"></p></div>
       <div class="grp"><span class="label-sm">비율</span><div id="b-rate"></div></div>
-      <div class="grp"><span class="label-sm">내보내기</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button class="btn" type="button" id="b-csv-m">월별 기성 CSV</button><button class="btn ghost" type="button" id="b-csv-i">내역 CSV</button><button class="btn ghost" type="button" id="b-json">JSON</button></div></div>
+      <div class="grp"><span class="label-sm">내보내기</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button class="btn" type="button" id="b-csv-m">월별 기성 CSV</button><button class="btn ghost" type="button" id="b-csv-i" title="공종(국내 내역)·UNIFORMAT II 코드·수량·단위·단가·금액">내역서 CSV</button><button class="btn ghost" type="button" id="b-json">JSON</button></div></div>
     </aside>
   </div>`;
 
@@ -227,7 +229,7 @@ export function mount(root) {
   function ctl(k) {
     const m = P5_META[k], v = params()[k], ch = Math.abs(v - P5_DEFAULTS[k]) > 1e-9 ? ' changed' : '';
     return `<div class="ctl${ch}"><label for="bc-${k}">${m.label}</label><span class="inbox"><input type="number" id="bn-${k}" data-k="${k}" value="${v}" min="${m.min}" max="${m.max}" step="${m.step}" aria-label="${m.label} 값"><span class="unit">${m.unit}</span></span>
-      <input type="range" id="bc-${k}" data-k="${k}" value="${v}" min="${m.min}" max="${m.max}" step="${m.step}">${m.note ? `<span class="hint">${m.note}</span>` : ''}</div>`;
+      <input type="range" id="bc-${k}" data-k="${k}" value="${v}" min="${m.min}" max="${m.max}" step="${m.step}">${m.note ? `<span class="hint">${m.note}</span>` : ''}${m.g === 'unit' ? `<span class="hint">근거: ${ch && store.get().costSrc ? `${store.get().costSrc.name} (불러온 단가표)` : basisOf(k).text}</span>` : ''}</div>`;
   }
   function renderCtl() {
     $('b-unit').innerHTML = Object.keys(P5_META).filter(k => P5_META[k].g === 'unit').map(ctl).join('');
@@ -243,21 +245,30 @@ export function mount(root) {
     store.set({ cost: { ...params(), [k]: v } });
     if (!rq) rq = requestAnimationFrame(() => { rq = 0; if (alive) { R = pipeline(); view(); } });
   });
+  $('b-pb-in').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const r = parsePriceCSV(await f.text()), cur = params();
+    const changed = r.applied.filter(k => Math.abs(r.cost[k] - cur[k]) > 1e-9);
+    if (changed.length) {
+      store.set({ cost: { ...params(), ...r.cost }, costSrc: { name: f.name, date: new Date().toISOString().slice(0, 10) } });
+      renderCtl(); R = pipeline(); view();
+    }
+    $('b-pb-msg').textContent = `${f.name}: ${r.applied.length}개 항목을 읽어 ${changed.length}개 단가를 바꿨습니다${changed.length ? ` (${changed.slice(0, 4).join(', ')}${changed.length > 4 ? ' …' : ''})` : ''}.` + (r.skipped.length ? ` 건너뛴 줄 ${r.skipped.length}개 (${r.skipped.slice(0, 3).map(x => `${x.row}행 ${x.why}`).join(' · ')}${r.skipped.length > 3 ? ' …' : ''})` : '');
+    e.target.value = '';
+  });
   $('b-ctl').addEventListener('click', e => {
-    if (e.target.id === 'b-reset') { store.set({ cost: { ...P5_DEFAULTS } }); renderCtl(); R = pipeline(); view(); }
+    if (e.target.id === 'b-reset') { store.set({ cost: { ...P5_DEFAULTS }, costSrc: null }); renderCtl(); R = pipeline(); view(); }
     if (e.target.id === 'b-csv-m') {
       const { E, S } = R;
       const rows = [['월', '연월', ...GROUPS.map(g => g.name + '_만원'), '합계_만원', '누계_만원', '누계_%']];
       E.flow.forEach(f => { const o = {}; Object.entries(f.by).forEach(([c, v]) => { const g = groupOf(c); if (g) o[g.key] = (o[g.key] || 0) + v; }); rows.push([f.m + 1, ym(dateAt(S.t0, f.m * M)), ...GROUPS.map(g => Math.round(o[g.key] || 0)), Math.round(f.total), Math.round(f.cum), (f.cum / E.total * 100).toFixed(2)]); });
       download(`${R.gen.plan.site.id}-5d-cashflow.csv`, csv(rows), 'text/csv;charset=utf-8');
     }
+    if (e.target.id === 'b-pb-out') {
+      download(`단가표-${R.use}.csv`, csv(priceRows(params(), store.get().costSrc)), 'text/csv;charset=utf-8');
+    }
     if (e.target.id === 'b-csv-i') {
-      const { E, gen } = R;
-      const agg = new Map();
-      E.items.forEach(it => { const b = it.bi != null ? gen.bldgs[it.bi].id : it.block + ' (블록)'; const k = `${it.block}|${b}|${it.cat}`; agg.set(k, (agg.get(k) || 0) + it.amount); });
-      const rows = [['블록', '동', '공종', '공종 그룹', '직접공사비_만원']];
-      [...agg.entries()].forEach(([k, v]) => { const [bl, b, c] = k.split('|'); rows.push([bl, b, c, groupOf(c).name, Math.round(v)]); });
-      download(`${R.gen.plan.site.id}-5d-items.csv`, csv(rows), 'text/csv;charset=utf-8');
+      download(`${R.gen.plan.site.id}-5d-내역서.csv`, csv(bidRows(R.E, R.gen)), 'text/csv;charset=utf-8');
     }
     if (e.target.id === 'b-json') {
       const { E, S, mp, pp, cp } = R; const r = (v) => Math.round(v);
