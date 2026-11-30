@@ -24,7 +24,7 @@ const PAGES = {
   budget: () => import('./pages/budget.js'),
   risk: () => import('./pages/risk.js'),
 };
-const ALIAS = { next: 'process', '': 'intro', home: 'intro', methods: 'method' };
+const ALIAS = { next: 'process', '': 'use', home: 'intro', methods: 'method' };
 const STEPS = [
   ['use', '01', 'Use'],
   ['site', '02', 'Site'],
@@ -43,7 +43,7 @@ function parse() {
   const h = location.hash.replace(/^#\/?/, '');
   let [name, ...rest] = h.split('/');
   name = ALIAS[name] || name;
-  return { name: PAGES[name] ? name : 'intro', arg: rest.length ? decodeURIComponent(rest.join('/')) : null };
+  return { name: PAGES[name] ? name : 'use', arg: rest.length ? decodeURIComponent(rest.join('/')) : null };
 }
 
 // 진행 표시: 지나온 단계(완료) · 지금 단계 · 아직 안 간 단계
