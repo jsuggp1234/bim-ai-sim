@@ -94,6 +94,8 @@ export function createAtlas(el, { minZoom = 9.6, maxZoom = 16.5, onSelect = null
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     wg.setAttribute('transform', `translate(${(W / 2 - cx * k).toFixed(2)} ${(H / 2 - cy * k).toFixed(2)}) scale(${k.toFixed(4)})`);
     el.style.setProperty('--zk', k.toFixed(3));
+    // 선 굵기를 화면 픽셀로 고정: vector-effect(non-scaling-stroke)는 iOS Safari에서 변환 묶음 안에서 무시돼 선이 수백 px로 부푼다
+    svg.style.setProperty('--sk', (1 / k).toPrecision(6));
     labels.forEach(l => { const [x, y] = toScreen(l.wx, l.wy); l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; l.el.hidden = z < (l.minZ || 0); });
     pins.forEach(p => { const [x, y] = toScreen(p.wx, p.wy); p.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; });
     el.classList.toggle('zin', z >= 12.6);

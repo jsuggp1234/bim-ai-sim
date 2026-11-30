@@ -291,6 +291,7 @@ export function mount(root) {
     if (instant || !ui.roi || reduce) { ui.roi = target; ui.roiFrom = target; ui.roiT = 1; return; }
     ui.roiFrom = { ...ui.roi }; ui.roiTo = target; ui.roiT = 0;
   }
+  let capK = ''; // 단계 자막: 바뀔 때만 다시 쓴다 (매 프레임 innerHTML 방지)
   function draw() {
     if (!scene) return;
     const L = Lof(ui.cur);
@@ -316,9 +317,10 @@ export function mount(root) {
     const S = stepsOf(), k = stepAt(scene, L.wp.id, ui.p, S.length).k;
     // 반복 층을 빨리 감는 구간에서는 단계 대신 그 사실을 알린다
     const LZ = lensFor(scene, L.wp.id), ffz = LZ && ui.p > LZ.d1 + 1e-6;
-    $('sim-cap').innerHTML = `<span class="sc-n">${String(k + 1).padStart(2, '0')} / ${String(S.length).padStart(2, '0')}</span><b>${escH(S[k].t)}</b>${ffz ? `<span class="sc-ff">▶▶ 나머지 층 빨리 감기 (${LZ.toFloor}층까지 같은 작업 반복)</span>` : S[k].d ? `<span>${escH(S[k].d)}</span>` : ''}`;
+    const capH = `<span class="sc-n">${String(k + 1).padStart(2, '0')} / ${String(S.length).padStart(2, '0')}</span><b>${escH(S[k].t)}</b>${ffz ? `<span class="sc-ff">▶▶ 나머지 층 빨리 감기 (${LZ.toFloor}층까지 같은 작업 반복)</span>` : S[k].d ? `<span>${escH(S[k].d)}</span>` : ''}`;
+    if (capH !== capK) { capK = capH; $('sim-cap').innerHTML = capH;
     $('sim-steps').querySelectorAll('li').forEach((li, i) => li.className = i === k ? 'on' : i < k ? 'done' : '');
-    $('sim-ticks').querySelectorAll('i').forEach((t, i) => t.classList.toggle('on', i <= k));
+    $('sim-ticks').querySelectorAll('i').forEach((t, i) => t.classList.toggle('on', i <= k)); }
     const fz = $('sim-ticks').querySelector('em.ffz'); if (fz) fz.classList.toggle('on', !!ffz);
     if (ui.pop === 'work') drawWork(L, S, k);
     const sl = $('sim-p'); if (document.activeElement !== sl) sl.value = Math.round(ui.p * 1000);
@@ -345,7 +347,7 @@ export function mount(root) {
     $('sim-ticks').innerHTML = S.map((s, i) => `<i style="left:${((a0 + (a1 - a0) * i / S.length) * 100).toFixed(2)}%;width:${((a1 - a0) * 100 / S.length).toFixed(2)}%" title="${escH(s.t)}"></i>`).join('')
       + (LZ && a0 > 0.005 ? `<em class="ffz" style="left:0;width:${(a0 * 100).toFixed(2)}%" title="앞 단계 빨리 감기"></em>` : '')
       + (LZ && a1 < 0.995 ? `<em class="ffz" style="left:${(a1 * 100).toFixed(2)}%;width:${((1 - a1) * 100).toFixed(2)}%" title="나머지 층 빨리 감기"></em>` : '');
-    wKey = '';
+    wKey = ''; capK = '';
   }
   // 한 단계에 약 50초 (1× 기준) — 공종 하나가 2분 30초~5분에 걸쳐 천천히 재생된다 (8×면 20~40초)
   const dur = () => Math.max(150, Math.min(300, stepsOf().length * 50)) / ui.speed;

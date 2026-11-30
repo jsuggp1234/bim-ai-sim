@@ -49,8 +49,15 @@ export function createSupport(scene, { cell = 2, down = 16, up = 0.3, rise = 12 
       } else { bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld); put(bb, o.matrixWorld, g.boundingBox); }
     });
   }
-  // 상태 열쇠가 바뀌거나 일정 프레임이 지나면 다시 담는다
-  function frame(k, every = 40) { if (k !== key || ++age >= every) { key = k; age = 0; rebuild(); } }
+  // 다시 담기는 장면 전체를 훑어 수 ms~수십 ms가 든다. 매 프레임 하면 재생이 뚝뚝 끊긴다.
+  //  - hard(공종·층·단계)가 바뀌면 바로
+  //  - soft(공정 시각)만 바뀌면 minGap(ms)에 한 번만 (사람 발 높이는 그 사이 직전 격자로도 충분히 맞는다)
+  let soft = null, last = -1e9;
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  function frame(k, s = null, minGap = 450) {
+    const t = now();
+    if (k !== key || (s !== soft && t - last >= minGap) || t - last >= 2000) { key = k; soft = s; last = t; age = 0; rebuild(); }
+  }
   const inXZ = (r, x, z) => x >= r[0] - 1e-3 && x <= r[1] + 1e-3 && z >= r[4] - 1e-3 && z <= r[5] + 1e-3;
   function list(x, z) { const a = grid.get(ck(Math.floor(x / cell), Math.floor(z / cell))) || []; return a.concat(big); }
   // (x, z)를 지나는 연직선이 닿는 그 상자의 가장 높은 점 (못 닿으면 null). 기울지 않은 상자는 둘레 상자 윗면

@@ -23,7 +23,7 @@ export function mainBuilding(gen) {
   return pool.reduce((best, b) => { const s = Math.sqrt(w(b)) * (b.height || 10); return !best || s > best.s ? { b, s } : best; }, null).b;
 }
 // 제스처(층마다 판 크기·위치가 바뀌는 형태)의 외곽: 모든 층 판을 담는 사각형과, 층마다 그 안의 비율 사각형
-// 시뮬레이션 축: x = 짧은 변, z = 긴 변. 회전(트위스트)은 시뮬레이션에서 회전 없는 같은 크기 판으로 단순화한다
+// 시뮬레이션 축: x = 짧은 변, z = 긴 변. 회전(트위스트)은 층마다 rot(라디안)으로 넘겨 3D에서 판 가운데를 축으로 돌린다
 function envelopeOf(main) {
   const r = main.rect, W = r.u1 - r.u0, D = r.v1 - r.v0;
   const fl = main.floors || [];
@@ -51,7 +51,7 @@ export function sectionGeom(gen, d) {
   const allB = gen.bldgs.filter(b => b.kind === 'basement'), tot = allB.reduce((a, b) => a + area(b), 0);
   const share = tot > 0 && bs.length ? clamp(bs.reduce((a, b) => a + area(b), 0) / tot, 0.01, 1) : 1;
   const depth = Math.max(0, d.depth || 0);
-  const floors = (main.floors || []).map((f, i) => ({ e0: f.y0, e1: f.y1, use: f.use, ...(env ? { fr: env.fr[i] } : {}) }));
+  const floors = (main.floors || []).map((f, i) => ({ e0: f.y0, e1: f.y1, use: f.use, ...(env ? { fr: env.fr[i] } : {}), ...(f.g && Math.abs(f.g.rot || 0) > 1e-4 ? { rot: f.g.rot } : {}) }));
   const H = main.height || (floors.length ? floors[floors.length - 1].e1 : 20);
   const podium = gen.bldgs.find(b => b.kind === 'podium' && b.block === main.block);
   const bx0 = clamp((pw - bw) * 0.58, 4, pw - bw - 4);
