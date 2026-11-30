@@ -59,8 +59,8 @@ export function mount(root) {
   let R = pipeline();
   let done = getDone();
   const ui = { cur: Math.min(done, N - 1), grp: null, p: 0, T: 0, playing: false, speed: 1, roi: null, roiFrom: null, roiT: 1, raf: 0, last: 0, vis: true, at: null, atT: 0, pop: null, pip: false, big2d: false };
-  let v3 = null, v3Loading = false, main2d = false, v3Err = ''; // 3D가 기본 (WebGL이 없으면 2D 단면이 가운데로)
-  try { const sp = +localStorage.getItem('bim.simSpeed2'); if (SPEEDS.includes(sp)) ui.speed = sp; const pp = localStorage.getItem('bim.simPop'); if (POPS.some(x => x[0] === pp) && pp !== '2d') ui.pop = pp; ui.pip = localStorage.getItem('bim.simPip') === '1'; } catch { /* 저장소 없음 */ }
+  let v3 = null, v3Loading = false, main2d = false, v3Err = '', view2d = false; // 3D가 기본 (WebGL이 없으면 2D 단면이 가운데로)
+  try { const sp = +localStorage.getItem('bim.simSpeed2'); if (SPEEDS.includes(sp)) ui.speed = sp; const pp = localStorage.getItem('bim.simPop'); if (POPS.some(x => x[0] === pp) && pp !== '2d') ui.pop = pp; ui.pip = false; view2d = localStorage.getItem('bim.simView') === '2d'; } catch { /* 저장소 없음 */ }
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 휴대폰 폭에서는 세로형 화면으로 다시 그린다
   const mqN = window.matchMedia('(max-width: 560px)'), onMq = () => draw();
@@ -94,17 +94,14 @@ export function mount(root) {
       </dl>
       <a class="btn acc sm" id="go-next" href="#/process">Process <span class="ar">→</span></a>
     </header>
-    <aside class="sws-nav" aria-label="공종 순서">
-      <div class="sws-ph"><b>공종</b><span class="hint">지반조사부터 차례로 확정</span><button type="button" class="sws-tog" data-tog="nav" aria-label="공종 목록 접기" title="접기">‹</button></div>
-      <div class="sws-rail" id="rail"></div>
-    </aside>
     <div class="sws-stage">
-      <div class="sim-box" id="sim"></div>
+      <div class="sim-box" id="sim"></div><div class="sim-box sim-2m" id="sim2m" hidden></div>
       <nav class="sws-dock" aria-label="세부 보기">
-        ${POPS.map(([k, n, d, ic]) => `<button type="button" class="sws-ic" data-pop="${k}" aria-pressed="false" title="${d}">${ICON(ic)}<span>${n}</span><i class="sws-badge" data-badge="${k}" hidden></i></button>`).join('')}
+        <div class="sws-vw" role="group" aria-label="보기 전환"><button type="button" class="sws-ic" data-vw="3d" aria-pressed="true" title="3D 시뮬레이션">${ICON('<path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>')}<span>3D</span></button><button type="button" class="sws-ic" data-vw="2d" aria-pressed="false" title="2D 단면 (지층·흙막이·층 구성)">${ICON('<path d="M3 16h18M3 12h18M3 8h18"/><path d="M7 4v16M17 4v16" opacity=".5"/>')}<span>2D</span></button></div>
+        <span class="sws-sep" aria-hidden="true"></span>
+        ${POPS.filter(x => x[0] !== '2d').map(([k, n, d, ic]) => `<button type="button" class="sws-ic" data-pop="${k}" aria-pressed="false" title="${d}">${ICON(ic)}<span>${n}</span><i class="sws-badge" data-badge="${k}" hidden></i></button>`).join('')}
         <span class="sws-sep" aria-hidden="true"></span>
         <button type="button" class="sws-ic" id="sws-fs" title="전체 화면 (Esc로 나가기)">${ICON('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}<span>전체 화면</span></button>
-        <button type="button" class="sws-ic sws-open" data-tog="nav" title="공종 목록 펴기">${ICON('<path d="M4 6h16M4 12h16M4 18h16"/>')}<span>공종</span></button>
         <button type="button" class="sws-ic sws-open" data-tog="side" title="공법 선택 펴기">${ICON('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>')}<span>공법</span></button>
       </nav>
       <div class="sws-pop" id="pop" hidden role="dialog" aria-labelledby="pop-t">
@@ -123,12 +120,19 @@ export function mount(root) {
       </div>
     </div>
     <aside class="sws-side" aria-label="공법 고르기">
-      <div class="sws-ph"><b>공법 선택</b><span class="hint">누르면 바로 재생</span><button type="button" class="sws-tog" data-tog="side" aria-label="공법 선택 접기" title="접기">›</button></div>
+      <div class="sws-ph sws-tabs" role="tablist" aria-label="공종 · 공법">
+        <button type="button" role="tab" data-st="nav" aria-selected="false" title="공종 목록 (지반조사부터 차례로 확정)"><b>공종</b><span id="st-cur"></span></button>
+        <button type="button" role="tab" data-st="opt" aria-selected="true" title="이 공종의 공법 고르기 (누르면 바로 재생)"><b>공법</b></button>
+        <button type="button" class="sws-tog" data-tog="side" aria-label="패널 접기" title="접기">›</button>
+      </div>
+      <div class="sws-rail" id="rail" hidden></div>
       <div class="wz-side" id="side"></div>
     </aside>
   </section>`;
   const ws = $('wz-sec');
-  try { if (localStorage.getItem('bim.simNav') !== '1') ws.classList.add('no-nav'); if (localStorage.getItem('bim.simSide') === '0') ws.classList.add('no-side'); } catch { /* 저장소 없음 */ }
+  // 공종 목록과 공법 선택은 오른쪽 한 패널의 두 탭 (공종을 고르면 공법 탭으로)
+  const setTab = (k) => { ui.tab = k; $('rail').hidden = k !== 'nav'; $('side').hidden = k === 'nav'; root.querySelectorAll('[data-st]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.st === k))); if (k === 'nav') renderRail(); };
+  try { ws.classList.add('no-nav'); if (localStorage.getItem('bim.simSide') === '0') ws.classList.add('no-side'); } catch { /* 저장소 없음 */ }
 
   // ---------- 조건 · 우선순위 ----------
   function renderCond() {
@@ -185,6 +189,7 @@ export function mount(root) {
     const cg = grpOf(ui.cur);
     $('strip').innerHTML = `<div class="st-h"><b>${Math.min(done, N)} / ${N}</b><span>공종 확정</span><em>${escH(cg.name)} · ${Lof(ui.cur).wp.code} ${escH(Lof(ui.cur).wp.name)}</em></div>
       <div class="st-segs">${GR.map(g => `<span class="st-g${g === cg ? ' on' : ''}" title="${escH(g.name)}">${R.M.list.slice(g.a, g.b).map((L, j) => { const i = g.a + j, st2 = i < done ? 'done' : i === done ? 'next' : 'lock'; return `<button type="button" class="st-s ${st2}${i === ui.cur ? ' cur' : ''}" data-wp="${i}" title="${L.wp.code} ${escH(L.wp.name)} · ${st2 === 'done' ? escH(chosenName(L)) : st2 === 'next' ? '지금 고를 차례' : '앞 공종을 먼저 확정'}" aria-label="${L.wp.code} ${escH(L.wp.name)}"></button>`; }).join('')}</span>`).join('')}</div>`;
+    { const c = $('st-cur'); if (c) c.textContent = `${Lof(ui.cur).wp.code} ${Lof(ui.cur).wp.name}`; }
     const on = $('rail').querySelector('.rl.on');
     if (on) { const box = $('rail'), r1 = on.getBoundingClientRect(), r0 = box.getBoundingClientRect(); if (r1.top < r0.top || r1.bottom > r0.bottom) box.scrollTop += r1.top - r0.top - box.clientHeight / 3; if (r1.left < r0.left || r1.right > r0.right) box.scrollLeft += r1.left - r0.left - (box.clientWidth - r1.width) / 2; }
   }
@@ -302,14 +307,14 @@ export function mount(root) {
     const roi = ui.roiT < 1 ? lerpRoi(ui.roiFrom, ui.roiTo, 1 - Math.pow(1 - ui.roiT, 3)) : (ui.roiTo || ui.roi);
     ui.roi = roi;
     // 2D 단면: 가운데(3D를 못 쓸 때) 또는 아이콘으로 연 작은 창
-    const pip2 = ui.pip && !main2d, want2d = main2d || pip2;
+    const pip2 = ui.pip && !main2d && !view2d, want2d = main2d || view2d || pip2, tgt2 = main2d ? $('sim') : view2d ? $('sim2m') : $('sim2d');
     if (want2d) {
       let out;
-      try { out = frame(scene, L.wp.id, ui.p, ui.T, roi, marks, { paused: !ui.playing && ui.p > 0 && ui.p < 1, narrow: main2d ? mqN.matches : false }); }
-      catch (e) { console.error(e); (main2d ? $('sim') : $('sim2d')).innerHTML = `<div class="empty">단면을 그리지 못했습니다: ${escH(e.message)}</div>`; out = null; }
-      if (out) { (main2d ? $('sim') : $('sim2d')).innerHTML = out.svg; ui.at = out.at; ui.atT = performance.now(); }
+      try { out = frame(scene, L.wp.id, ui.p, ui.T, roi, marks, { paused: !ui.playing && ui.p > 0 && ui.p < 1, narrow: main2d || view2d ? mqN.matches : false }); }
+      catch (e) { console.error(e); tgt2.innerHTML = `<div class="empty">단면을 그리지 못했습니다: ${escH(e.message)}</div>`; out = null; }
+      if (out) { tgt2.innerHTML = out.svg; ui.at = out.at; ui.atT = performance.now(); }
     }
-    if (v3 && !main2d) {
+    if (v3 && !main2d && !view2d) {
       // 판정 표식 위치는 2D 장면이 계산한 단면 좌표를 그대로 쓴다 (2D 창이 닫혀 있으면 0.3초마다)
       const now = performance.now();
       if (!want2d && (!ui.at || now - ui.atT > 300)) { try { ui.at = frame(scene, L.wp.id, ui.p, ui.T, roi, [], { narrow: false }).at; } catch { ui.at = {}; } ui.atT = now; }
@@ -375,7 +380,9 @@ export function mount(root) {
   // 가운데 장면: 3D (WebGL이 없으면 2D 단면) · 아이콘 창
   function paintView() {
     $('sim').classList.toggle('is3d', !main2d);
-    ws.classList.toggle('main2d', main2d);
+    ws.classList.toggle('main2d', main2d || view2d);
+    $('sim2m').hidden = !view2d || main2d; $('sim').style.visibility = view2d && !main2d ? 'hidden' : '';
+    root.querySelectorAll('[data-vw]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vw === '2d') === (view2d || main2d))));
     $('pip').hidden = !(ui.pip && !main2d); $('pip').classList.toggle('big', ui.big2d);
     root.querySelectorAll('[data-pop]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pop === '2d' ? (ui.pip || main2d) : b.dataset.pop === ui.pop)));
     const P = POPS.find(x => x[0] === ui.pop);
@@ -506,7 +513,7 @@ export function mount(root) {
   // ---------- 이벤트 ----------
   root.addEventListener('click', (e) => {
     const rl = e.target.closest('[data-wp]');
-    if (rl) { const i = +rl.dataset.wp; if (i > done) { rl.classList.add('shake'); setTimeout(() => rl.classList.remove('shake'), 400); return; } showWp(i); return; }
+    if (rl) { const i = +rl.dataset.wp; if (i > done) { rl.classList.add('shake'); setTimeout(() => rl.classList.remove('shake'), 400); return; } showWp(i); if (ui.tab === 'nav') setTab('opt'); return; }
     const op = e.target.closest('[data-opt]');
     if (op) {
       if (op.getAttribute('aria-disabled') === 'true') return;
@@ -529,10 +536,12 @@ export function mount(root) {
     if (e.target.id === 'c-reset') { update({ cond: {} }, null, false); return; }
     if (e.target.closest('#sim-play')) { if (ui.playing) { ui.playing = false; paintPlay(); draw(); } else play(false); return; }
     if (e.target.closest('#sim-re')) { play(true); return; }
+    const vw = e.target.closest('[data-vw]'); if (vw) { if (main2d) return; view2d = vw.dataset.vw === '2d'; try { localStorage.setItem('bim.simView', view2d ? '2d' : '3d'); } catch { /* 저장소 없음 */ } if (!view2d) $('sim2m').innerHTML = ''; paintView(); draw(); kick(); return; }
     const pb = e.target.closest('[data-pop]'); if (pb) { setPop(pb.dataset.pop); return; }
     if (e.target.closest('#pop-x')) { setPop(ui.pop); return; }
     if (e.target.closest('#pip-x')) { setPop('2d'); return; }
     if (e.target.closest('#pip-big')) { ui.big2d = !ui.big2d; paintView(); draw(); return; }
+    const stb = e.target.closest('[data-st]'); if (stb) { if (ws.classList.contains('no-side')) ws.classList.remove('no-side'); setTab(stb.dataset.st); return; }
     const tg = e.target.closest('[data-tog]'); if (tg) { const k = tg.dataset.tog, cls = k === 'nav' ? 'no-nav' : 'no-side'; ws.classList.toggle(cls); try { localStorage.setItem(k === 'nav' ? 'bim.simNav' : 'bim.simSide', ws.classList.contains(cls) ? '0' : '1'); } catch { /* 저장소 없음 */ } return; }
     if (e.target.closest('#sws-fs')) { if (document.fullscreenElement) document.exitFullscreen?.(); else ws.requestFullscreen?.().catch(() => {}); return; }
     const spb = e.target.closest('[data-sp]'); if (spb) { ui.speed = +spb.dataset.sp; root.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.sp === ui.speed))); try { localStorage.setItem('bim.simSpeed2', String(ui.speed)); } catch { /* 저장소 없음 */ } return; }

@@ -162,3 +162,27 @@ body { font-size: var(--t-m); line-height: 1.45; letter-spacing: -0.01em; }
 .s3-pick-g button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .s3-pick-g button[aria-pressed="true"] span { color: color-mix(in srgb, var(--paper) 70%, transparent); }
 @media (max-width: 700px) { .s3-pick { right: 8px; left: 8px; width: auto; top: 48px; transform: none; max-height: 60%; } }
+
+/* 공종 목록 + 공법 선택 = 오른쪽 한 패널 (두 탭) */
+.sws { --nav-w: 0px !important; }
+.sws-nav, .sws-open[data-tog="nav"] { display: none !important; }
+.sws-tabs { display: flex !important; align-items: stretch; gap: 2px; padding: 6px 8px !important; }
+.sws-tabs [data-st] { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: 6px; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); cursor: pointer; font: inherit; font-size: var(--t-m); text-align: left; }
+.sws-tabs [data-st] b { font-weight: 600; flex: none; }
+.sws-tabs [data-st] span { color: var(--ink-3, #888); font-size: var(--t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sws-tabs [data-st]:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.sws-tabs [data-st][aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.sws-tabs [data-st][aria-selected="true"] span { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+.sws-side .sws-rail[hidden], .sws-side .wz-side[hidden] { display: none !important; }
+.sws-side .sws-rail { flex: 1 1 auto; min-height: 0; overflow: auto; }
+@media (max-width: 900px) {
+  .sws-side > .sws-tabs { display: flex !important; padding: 4px 8px !important; }
+  .sws-tabs .sws-tog { display: none !important; }
+  .sws-side .sws-rail { overflow-x: auto; overflow-y: hidden; }
+}
+
+/* 3D · 2D 전환 (도크 맨 위) */
+.sws-vw { display: flex; flex-direction: column; gap: 2px; }
+.sws-vw .sws-ic[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-radius: 7px; }
+.sws-stage .sim-2m { background: var(--paper); }
+@media (max-width: 900px) { .sws-vw { flex-direction: row; } }
