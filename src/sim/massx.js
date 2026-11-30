@@ -289,7 +289,10 @@ function dcLot(blk, L, p) {
 // 물류센터: 다층 창고 + 램프동 + 사무동
 function logisticsLot(blk, L, gfaLot, p) {
   const F = clamp(p.levels, 1, 7);
-  const r = fr(L, 0.03, 0.84, 0.08, 0.8), ramp = fr(L, 0.86, 0.98, 0.08, 0.8), off = fr(L, 0.03, 0.32, 0.84, 0.98);
+  // 용적률을 지킨다: 창고 바닥 × 층수가 목표 연면적(획지 × 용적률)을 넘지 않게 창고 깊이를 줄인다 (예전에는 용적률과 상관없이 획지를 채워 연면적이 실제의 1.5~2배였다)
+  const full = area(fr(L, 0.03, 0.84, 0.08, 0.8)) * (F + (F - 1) * 0.08) + area(fr(L, 0.03, 0.32, 0.84, 0.98)) * 4;
+  const k = clamp(gfaLot / Math.max(1, full), 0.25, 1), y1 = 0.08 + 0.72 * k;
+  const r = fr(L, 0.03, 0.84, 0.08, y1), ramp = fr(L, 0.86, 0.98, 0.08, y1), off = fr(L, 0.03, 0.32, 0.84, 0.98);
   return [
     B(blk, 'whs', r, stack([{ use: 'whs', h: 11 }, { use: 'whs', h: 10, n: F - 1 }], area(r)), { tag: 'W', span: 11, coreDims: [0, 0] }),
     B(blk, 'ramp', ramp, stack([{ use: 'ramp', h: 11 }, { use: 'ramp', h: 10, n: F - 1 }], area(ramp) * 0.7), { tag: 'R', span: 12, coreDims: [0, 0] }),
@@ -355,13 +358,48 @@ function waterLot(blk, L, p) {
   return out;
 }
 
+// 설계 모델(IFC)에서 온 건물 한 동: 층·층고·바닥 면적을 모델 그대로 쓰고, 기준층 폭·깊이로 놓는다
+// 층 용도: 공동주택은 주거, 업무·호텔·병원 등은 그 용도의 대표 층 용도. 1층은 로비(공장·창고 제외)
+const MODEL_USE = { housing: 'res', mixed: 'res', office: 'office', hotel: 'hotel', retail: 'retail', museum: 'gallery', arena: 'hall', hospital: 'ward', lab: 'lab', fab: 'fab', battery: 'prod', bio: 'gmp', dc: 'dhall', logistics: 'whs' };
+const MODEL_KIND = { res: 'apt', office: 'office', hotel: 'hotel', retail: 'mall', gallery: 'gallery', hall: 'arena', ward: 'ward', lab: 'lab', fab: 'fab', prod: 'prod', gmp: 'gmp', dhall: 'dhall', whs: 'whs', admin: 'admin' };
+function modelLot(blk, L, p, u, warn) {
+  const m = p.model, typUse = MODEL_USE[u.id] || 'admin', ind = ['fab', 'prod', 'gmp', 'dhall', 'whs'].includes(typUse);
+  const w = Math.max(4, m.typ.w), d = Math.max(4, m.typ.d), plate = Math.max(10, m.typ.area);
+  const cu = (L.u0 + L.u1) / 2, cv = (L.v0 + L.v1) / 2;
+  const r = { u0: cu - w / 2, u1: cu + w / 2, v0: cv - d / 2, v1: cv + d / 2 };
+  if (w > L.u1 - L.u0 + 0.5 || d > L.v1 - L.v0 + 0.5) warn.push(`설계 모델 기준층(${w.toFixed(0)}×${d.toFixed(0)}m)이 대지 안쪽(${(L.u1 - L.u0).toFixed(0)}×${(L.v1 - L.v0).toFixed(0)}m)보다 큽니다. 대지 면적·비례를 확인해 주세요`);
+  const unitArea = (p.avgUnit || 84) / 0.75; // 전용 → 공급(계단·복도 포함) 대략
+  const fl = m.floors.map((f, i) => {
+    const use = i === 0 && !ind && typUse !== 'retail' ? 'lobby' : typUse;
+    return { lv: i + 1, name: f.name || `${i + 1}F`, use, h: f.h, area: f.area, units: use === 'res' ? Math.max(0, Math.round(f.area / unitArea)) : use === 'hotel' ? Math.round(f.area * 0.66 / 36) : use === 'ward' ? Math.round(f.area * 0.6 / 26) : 0, s: clamp(Math.sqrt(f.area / plate), 0.3, 2) };
+  });
+  let y = 0; fl.forEach(f => { f.y0 = y; y += f.h; f.y1 = y; });
+  const kind = MODEL_KIND[typUse] || 'admin';
+  const b = B(blk, kind, r, fl, { tag: 'M', name: m.name.replace(/\.ifc$/i, ''), span: ind ? 11 : 8.4, coreDims: kind === 'apt' || kind === 'office' || kind === 'hotel' || kind === 'ward' ? [Math.max(6, w * 0.3), Math.max(6, d * 0.4)] : [0, 0] });
+  b.model = true;
+  if (kind === 'apt') b.upf = Math.max(1, Math.round(plate / unitArea));
+  return [b];
+}
+
 // 블록 지하층: 주차 또는 용도별 지하 시설
 function basementOf(blk, L, bldgs, p, u, gen) {
   const n = p.basement | 0; if (n <= 0) return null;
+  if (p.model && p.model.basement && p.model.basement.length) {
+    // 설계 모델의 지하층: 층고·면적 그대로, 평면은 지상 건물 중심에 면적만큼 (주차 대수는 연면적 비례)
+    const mf = p.model.basement, A = Math.max(...mf.map(f => f.area)), b0 = bldgs[0].rect;
+    const cu = (b0.u0 + b0.u1) / 2, cv = (b0.v0 + b0.v1) / 2, asp = Math.max(0.3, (b0.u1 - b0.u0) / Math.max(1, b0.v1 - b0.v0));
+    const W = Math.sqrt(A * asp), D = A / W, rect = { u0: cu - W / 2, u1: cu + W / 2, v0: cv - D / 2, v1: cv + D / 2 };
+    const floors = mf.map((f, i) => ({ lv: -1 - i, name: f.name || 'B' + (1 + i), use: i === 0 ? 'b1' : 'parking', h: f.h, area: f.area, units: 0, s: 1 }));
+    let y = 0; floors.forEach(f => { f.y1 = y; y -= f.h; f.y0 = y; });
+    const above = bldgs.reduce((s, b) => s + b.floors.filter(f => f.lv > 0).reduce((a, f) => a + f.area, 0), 0);
+    const spaces = Math.ceil(Math.min(floors.slice(1).reduce((s, f) => s + f.area, 0) / PARK_AREA + floors[0].area * 0.3 / PARK_AREA, above / (u.id === 'housing' || u.id === 'mixed' ? 110 : 150)));
+    return { id: `${blk.id}-B`, block: blk.id, zone: blk.zone, kind: 'basement', spaces, rect, parts: [part(rect.u0, rect.u1, rect.v0, rect.v1)], shape: 'box',
+      core: { u: cu, v: cv }, perim: 2 * (W + D), plate: A, floors, cyl: false };
+  }
   // 산업·플랜트: 주 건물 바닥 아래만 얕게 (피트·공동구), 수처리: 획지 대부분을 깊게
   let rect = { u0: L.u0 + 2, u1: L.u1 - 2, v0: L.v0 + 2, v1: L.v1 - 2 };
   const main = bldgs.filter(b => b.shape === 'box' && ['fab', 'prod', 'gmp', 'dhall', 'whs', 'furnace', 'turbine'].includes(b.kind)).sort((a, b) => b.plate - a.plate)[0];
-  if (main && u.gen !== 'logistics') rect = { ...main.rect };
+  if (main) rect = { ...main.rect };
   const foot = (rect.u1 - rect.u0) * (rect.v1 - rect.v0) * (u.id === 'water' ? 0.92 : 0.9);
   let spaces = 0;
   bldgs.forEach(b => b.floors.forEach(f => { if (f.lv > 0) spaces += f.area / (u.id === 'hotel' ? 260 : u.id === 'retail' ? 120 : u.id === 'hospital' ? 140 : ['office', 'lab'].includes(u.id) ? 200 : 600); }));
@@ -401,8 +439,10 @@ export function generateX(pIn) {
   const base = makePlan({ ...site, cell, netRatio: u.net, resShare: 100, units: 0, use: u.id });
   const warn = [];
   // 블록 역할을 정해 계획을 복제 (캐시된 계획은 건드리지 않음)
-  const lotsSorted = [...base.BLOCKS].sort((a, b) => (a.cell.v0 - b.cell.v0) || (a.cell.u0 - b.cell.u0));
-  const roles = rolesFor(u, lotsSorted.length, p);
+  let lotsSorted = [...base.BLOCKS].sort((a, b) => (a.cell.v0 - b.cell.v0) || (a.cell.u0 - b.cell.u0));
+  // 설계 모델: 대지 가운데 블록 하나에 모델 건물 한 동
+  if (p.model) lotsSorted = [lotsSorted.reduce((b, x) => ((x.cell.u0 + x.cell.u1) ** 2 + (x.cell.v0 + x.cell.v1) ** 2 < (b.cell.u0 + b.cell.u1) ** 2 + (b.cell.v0 + b.cell.v1) ** 2 ? x : b))];
+  const roles = p.model ? ['main'] : rolesFor(u, lotsSorted.length, p);
   const cnt = {};
   const BLOCKS = lotsSorted.map((b, i) => { const role = roles[i]; cnt[role] = (cnt[role] || 0) + 1; return { ...b, zone: role, id: ROLE_PREFIX[role] + cnt[role] }; });
   const ZONES = {};
@@ -412,10 +452,12 @@ export function generateX(pIn) {
   const bldgs = [];
   let firstProc = true;
   BLOCKS.forEach(blk => {
-    const L = inner(blk.lot);
+    // 설계 모델은 대지 경계 가까이까지 쓴다 (작은 대지에서 후퇴 8m를 빼면 남는 땅이 없다)
+    const L = p.model ? inner(blk.cell, 1) : inner(blk.lot);
     const gfaLot = blk.area * p.far / 100;
     let list = [];
-    switch (u.gen) {
+    if (p.model) list = modelLot(blk, L, p, u, warn);
+    else switch (u.gen) {
       case 'tower': list = towerLot(blk, L, gfaLot, p, u, warn); break;
       case 'mall': list = mallLot(blk, L, gfaLot, p); break;
       case 'museum': list = museumLot(blk, L, gfaLot, p); break;
