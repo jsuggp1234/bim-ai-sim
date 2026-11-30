@@ -26,6 +26,7 @@ import { tickWater } from '../sim/scene/water.js';
 import { buildSiteLife, COMPANY } from './sitelife3d.js';
 import { talkFor, roleOfWorker, roleOfEquipment } from './talk.js';
 import { createSupport } from './support3d.js';
+import { icon } from './icons.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const MEPS = ['hvac', 'plumb', 'fire', 'elec', 'ict'], ROOMS = ['part', 'floor', 'ceil', 'paint'];
@@ -114,7 +115,7 @@ export function createSim3D(host, opts = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const wrap = document.createElement('div'); wrap.className = 's3';
   wrap.innerHTML = `<div class="s3-hud"><span class="s3-c"></span><b class="s3-t"></b></div><div class="s3-hud r"><span class="s3-d"></span><b class="s3-day"></b></div><div class="s3-now" hidden></div><div class="s3-ff" hidden></div>
-    <div class="s3-lbs"></div><div class="s3-mks"></div><div class="s3-help">드래그 회전 · 휠/두 손가락 확대 · 우클릭 이동 · 사람을 누르면 이야기를 들어요</div><div class="s3-attr" hidden></div><div class="seg s3-vw" role="group" aria-label="3D 시점"><button type="button" data-v3="all" aria-pressed="true">전체 보기</button><button type="button" data-v3="focus" aria-pressed="false">작업 부위</button><button type="button" data-v3="life" aria-pressed="false">현장 사람들</button></div>
+    <div class="s3-lbs"></div><div class="s3-mks"></div><div class="s3-help" hidden>드래그 회전 · 휠/두 손가락 확대 · 우클릭 이동 · 사람을 누르면 이야기를 들어요</div><div class="s3-attr" hidden></div><div class="s3-rail" role="toolbar" aria-label="3D 보기"><button type="button" data-v3="all" aria-pressed="true" title="전체 보기" aria-label="전체 보기">${icon('whole')}</button><button type="button" data-v3="focus" aria-pressed="false" title="작업 부위" aria-label="작업 부위">${icon('focus')}</button><button type="button" data-v3="life" aria-pressed="false" title="현장 사람들" aria-label="현장 사람들">${icon('people')}</button><i class="s3-rail-sep" aria-hidden="true"></i><button type="button" data-ui3="lb" aria-pressed="false" title="이름표" aria-label="장비·사람 이름표">${icon('tag')}</button><button type="button" data-ui3="now" aria-pressed="false" title="지금 작업" aria-label="지금 작업 정보">${icon('hard')}</button><button type="button" data-ui3="help" aria-pressed="false" title="조작법" aria-label="조작법">${icon('help')}</button></div>
     <div class="s3-talk" role="dialog" aria-label="현장 사람과 대화" hidden><div class="s3-tk-h"><i class="s3-tk-av" aria-hidden="true"></i><div class="s3-tk-who"><b class="s3-tk-n"></b><span class="s3-tk-m"></span></div><button type="button" class="s3-tk-x" aria-label="대화 닫기">×</button></div><p class="s3-tk-l" aria-live="polite"></p><div class="s3-tk-f"><span class="s3-tk-i"></span><button type="button" class="s3-tk-p">‹ 이전</button><button type="button" class="s3-tk-nx">다음 ›</button></div></div>`;
   wrap.prepend(renderer.domElement);
   host.appendChild(wrap);
@@ -159,7 +160,7 @@ export function createSim3D(host, opts = {}) {
   const ctl = new OrbitControls(cam, renderer.domElement); if (window.__S3DEBUG) { window.__s3ctl = ctl; window.__s3render = () => { ctl.update(); look.render(cam); }; }
   ctl.enableDamping = true; ctl.dampingFactor = 0.09; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 8; ctl.maxDistance = 3200; ctl.screenSpacePanning = true;
   // 해: 대로 쪽 앞에서 비스듬히 (보이는 면이 밝고, 그림자는 뒤·왼쪽으로)
-  const sunDir = new THREE.Vector3(0.62, 0.78, 0.42).normalize();
+  const sunDir = new THREE.Vector3(0.62, 0.6, 0.42).normalize(); // 고도 약 37°: 그림자가 길어 깊이감이 산다
   const hemi = new THREE.HemisphereLight(0xeef3ff, 0x8a7d6a, 0.35); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1e0, 3.4); sun.castShadow = true;
   // 그래픽 가속이 없는(소프트웨어) 렌더러는 그림자 지도를 작게
@@ -214,6 +215,19 @@ export function createSim3D(host, opts = {}) {
   }
   ctl.addEventListener('start', () => { userMoved = true; });
   // 시점: 전체 보기(기본, 현장·건물 전체를 고정 시점으로) · 작업 부위(작업 전선을 따라감) · 현장 사람들(현장사무소·휴게실·TBM 마당). 다시 누르면 시점을 되돌린다
+  // 화면 위 글은 기본으로 숨기고 아이콘으로 켠다 (이름표 · 지금 작업 · 조작법)
+  const ui3 = { lb: false, now: false, help: false };
+  try { Object.assign(ui3, JSON.parse(localStorage.getItem('bim.s3ui') || '{}')); } catch { /* 저장소 없음 */ }
+  ui3.help = false;
+  const paintUi3 = () => {
+    wrap.querySelectorAll('[data-ui3]').forEach(b => b.setAttribute('aria-pressed', String(!!ui3[b.dataset.ui3])));
+    $('.s3-help').hidden = !ui3.help; wrap.classList.toggle('s3-now-on', !!ui3.now);
+  };
+  wrap.querySelectorAll('[data-ui3]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.ui3; ui3[k] = !ui3[k]; paintUi3();
+    try { localStorage.setItem('bim.s3ui', JSON.stringify({ lb: ui3.lb, now: ui3.now })); } catch { /* 저장소 없음 */ }
+  }));
+  paintUi3();
   let viewMode = 'all';
   try { const v = localStorage.getItem('bim.sim3dView'); if (v === 'focus' || v === 'life') viewMode = v; } catch { /* 저장소 없음 */ }
   const paintVw = () => wrap.querySelectorAll('[data-v3]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v3 === viewMode)));
@@ -846,7 +860,7 @@ export function createSim3D(host, opts = {}) {
       const lifeF = lifeB ? safe('현장 사람들', () => lifeB.frame({ T, on: lifeOn, crewN: clamp(work.length, 8, 16), wpId, dlv: !!dlvKind }), null) : null;
       if (lifeF) { lifeF.people.forEach(q => work.push(q)); lifeF.labels.forEach(l => dyn.push(l)); }
       // 발 디딤: 그 순간 그려진 면(거푸집 데크·철근·타설 면·굴착 바닥·지붕·포장) 위에 발을 맞춘다
-      if (sup) safe('발 디딤', () => { sup.frame(`${wpId}|${nF}|${active ? stage : -1}|${Math.round(fl * 6)}|${Math.round(dug * 2)}|${Math.round((tau || 0) * 300)}`); const drops = window.__S3DEBUG ? (window.__s3drops = []) : null; work.forEach(w => { if (w.noSnap || w.act === 'sit' || w.act === 'drink' || w.act === 'rest') return; const y2 = sup.at(w.x, w.z, w.y); if (y2 != null && Number.isFinite(y2)) { if (drops && Math.abs(w.y - y2) > 1.5) drops.push({ act: w.act, kind: w.kind || w.role || null, x: +w.x.toFixed(1), z: +w.z.toFixed(1), y0: +w.y.toFixed(2), y: +y2.toFixed(2) }); w.y = y2; } }); }, null);
+      if (sup) safe('발 디딤', () => { sup.frame(`${wpId}|${nF}|${active ? stage : -1}|${Math.round(fl * 6)}|${Math.round(dug * 2)}`, Math.round((tau || 0) * 300)); const drops = window.__S3DEBUG ? (window.__s3drops = []) : null; work.forEach(w => { if (w.noSnap || w.act === 'sit' || w.act === 'drink' || w.act === 'rest') return; const y2 = sup.at(w.x, w.z, w.y); if (y2 != null && Number.isFinite(y2)) { if (drops && Math.abs(w.y - y2) > 1.5) drops.push({ act: w.act, kind: w.kind || w.role || null, x: +w.x.toFixed(1), z: +w.z.toFixed(1), y0: +w.y.toFixed(2), y: +y2.toFixed(2) }); w.y = y2; } }); }, null);
       const cf = safe('주변 가로·사람', () => city.frame({ T, occ, busy, work, gateBusy: trOn || pourNow || !!dlvKind }), null); if (window.__S3DEBUG) window.__s3work = work;
       // 누르면 대화할 수 있는 사람: 작업자 · 현장 사람들 · 보행자·신호수 (p: 몸 가운데, g: 발 높이)
       const picks = [];
@@ -959,7 +973,7 @@ export function createSim3D(host, opts = {}) {
   if (window.__S3DEBUG) window.__s3talk = (id) => { const pk = picks.find(q => q.id === id) || lbPicks.get(id) || (typeof id === 'object' ? id : null); openTalk(pk); return talk && talk.tk; };
 
   // ---------- 매 프레임 ----------
-  let mkHtml = '', lbHtml = '', atCache = {}, size = [0, 0], nowKey = null;
+  const lbEls = new Map(); let mkHtml = '', atCache = {}, size = [0, 0], nowKey = null;
   const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function resize() {
     const r = host.getBoundingClientRect(), w = Math.max(10, Math.round(r.width)), h = Math.max(10, Math.round(r.height));
@@ -967,6 +981,23 @@ export function createSim3D(host, opts = {}) {
     size = [w, h]; renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
     look.setSize(w, h, renderer.getPixelRatio());
     cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  // 화질 조절기: 프레임이 늘어지면(뚝뚝 끊기면) 해상도·오클루전을 한 단계씩 내리고, 넉넉해지면 천천히 올린다
+  // 단계: 0 = 최고(기기 화소비 ≤2, 오클루전) → 1 = 화소비 1.5 → 2 = 1.25, 오클루전 끔 → 3 = 1 → 4 = 0.8
+  const DPR = window.devicePixelRatio || 1, Q = [Math.min(DPR, LITE ? 1.5 : 2), Math.min(DPR, 1.5), Math.min(DPR, 1.25), 1, 0.8];
+  const gov = { lv: SOFT ? 3 : 0, ceil: 0, ema: 16.7, t: 0, slow: 0, fast: 0, ups: 0 };
+  function applyQ() {
+    const pr = Q[gov.lv]; if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) { renderer.setPixelRatio(pr); size = [0, 0]; resize(); }
+    look.setAO(gov.lv < 2);
+  }
+  function govern(now) {
+    const d = gov.t ? now - gov.t : 0; gov.t = now;
+    if (!(d > 0) || d > 250 || document.hidden) return; // 탭 전환·멈춤 뒤 첫 프레임은 빼고
+    gov.ema += (d - gov.ema) * 0.08;
+    if (gov.ema > 24) { gov.slow += d; gov.fast = 0; } else if (gov.ema < 18) { gov.fast += d; gov.slow = 0; } else { gov.slow = 0; gov.fast = 0; }
+    if (gov.slow > 1200 && gov.lv < Q.length - 1) { gov.lv++; if (gov.ups >= 2) gov.ceil = gov.lv; // 올렸다 내렸다를 되풀이하면 여기서 멈춘다
+      gov.slow = 0; gov.ema = 16.7; applyQ(); }
+    else if (gov.fast > 8000 && gov.lv > gov.ceil) { gov.lv--; gov.ups++; gov.fast = 0; applyQ(); }
   }
   // 시간 렌즈 표시: 지금 자세히 보는 층인지, 반복 층을 빨리 감는 중인지 (재생이 날짜에 고르지 않다는 것을 알린다)
   let lensKey = '';
@@ -981,11 +1012,18 @@ export function createSim3D(host, opts = {}) {
       : li.kind === 'ff' ? `<b>▶▶ 빨리 감기</b><span>같은 작업을 ${L.toFloor}층까지 반복 · 지금 ${cur}층</span>`
         : li.kind === 'lead' ? `<b>▶▶ 빨리 감기</b><span>${L.floor + 1}층 앞 단계</span>` : `<b>▶▶ 빨리 감기</b><span>${L.floor + 1}층 마무리</span>`;
   }
+  // 숨겨 둔 부재(나중 공정에 나타나는 장비·자재)까지 셰이더를 미리 만들어, 처음 나타나는 순간 멈칫하지 않게 한다
+  function precompile() {
+    if (window.__S3NORENDER) return;
+    const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    try { renderer.compile(scene, cam); } catch (e) { /* 미리 만들기 실패는 무시 (그릴 때 만든다) */ }
+    hid.forEach(o => { o.visible = false; });
+  }
   function update(st) {
     if (disposed) return;
     resize();
     const { sc, wpId, p, T, marks = [], at } = st;
-    if (!built || built.sc !== sc) { if (badSc === sc) return; const nb = safe('장면 만들기', () => build(sc), null); if (!nb) { badSc = sc; built = null; return; } built = nb; lastWp = null; fitSun(built.D, sc.G); shadowsOn(built.root); ensureContext(); if (window.__S3DEBUG) window.__s3dim = { pw: sc.G.pw, pd: built.D.pd, bd: built.D.bd, bx0: sc.G.bx0, bx1: sc.G.bx1, crX: sc.crX, H: sc.G.H, depth: sc.G.depth, lanes: sc.city && sc.city.lanes, yard: sc.city && sc.city.yard }; }
+    if (!built || built.sc !== sc) { if (badSc === sc) return; const nb = safe('장면 만들기', () => build(sc), null); if (!nb) { badSc = sc; built = null; return; } built = nb; lastWp = null; fitSun(built.D, sc.G); shadowsOn(built.root); ensureContext(); precompile(); if (window.__S3DEBUG) window.__s3dim = { pw: sc.G.pw, pd: built.D.pd, bd: built.D.bd, bx0: sc.G.bx0, bx1: sc.G.bx1, crX: sc.crX, H: sc.G.H, depth: sc.G.depth, lanes: sc.city && sc.city.lanes, yard: sc.city && sc.city.yard }; }
     const win = winFor(sc, wpId), lens = lensAt(sc, wpId, p), tau = lens.tau;
     // 골조 전체를 자세히 볼 때 '지금 작업'은 층 사이클의 단계(거푸집 → 철근 → 타설 → 양생)를 따른다
     if (wpId === 'frame' && lens.lens && st.step && lens.kind !== 'ff') { const sg = lens.fr < 0.35 ? 0 : lens.fr < 0.6 ? 1 : lens.fr < 0.78 ? 2 : 3, steelF = ['steel', 'hybrid', 'stick', 'truss', 'module'].includes(sc.ids.frame); st = { ...st, step: { ...st.step, a: sg === 0 ? (steelF ? 'steel' : 'form') : sg === 1 ? 'rebar' : sg === 2 ? 'pour' : 'cure', k: sg, n: 4 } }; }
@@ -1039,10 +1077,11 @@ export function createSim3D(host, opts = {}) {
     }
     if (follow.anim) { const k = clamp((now - follow.anim.t0) / 1100, 0, 1), e = 1 - Math.pow(1 - k, 3); cam.position.lerpVectors(follow.anim.from.p, follow.anim.to.p, e); ctl.target.lerpVectors(follow.anim.from.t, follow.anim.to.t, e); if (k >= 1) follow.anim = null; }
     ctl.update();
+    govern(now);
     tickWater(); if (!window.__S3NORENDER) look.render(cam);
     // HUD
     const wp = WP_BY_ID[wpId], o = wp.multi ? `${sc.qa.length}개 기술` : (wp.opts.find(x => x.id === sc.ids[wpId]) || { name: '' }).name;
-    $('.s3-c').textContent = `// SIM_${wp.code} · 3D`; $('.s3-t').textContent = o;
+    $('.s3-t').textContent = o;
     // 지금 작업: 단계의 작업 유형 · 작업조 · 투입 장비 (workstep.js 표준 작업 기준)
     const stp = st.step && st.step.wp === wpId ? st.step : null, nk = stp && !win.skip ? `${stp.a}|${stp.k}|${stp.n}` : '';
     if (nk !== nowKey) { nowKey = nk; const A = stp && ARCH[stp.a], el = $('.s3-now'); el.hidden = !A || !nk; if (A && nk) el.innerHTML = `<b>지금 작업 · ${String(stp.k + 1).padStart(2, '0')}/${String(stp.n).padStart(2, '0')}</b><span>${esc(A.n)}</span><em>작업조 약 ${A.crew}명 · ${A.eq.map(esc).join(' · ')}</em>`; }
@@ -1055,8 +1094,29 @@ export function createSim3D(host, opts = {}) {
     if (mkHtml !== html) { box.innerHTML = html; mkHtml = html; }
     const selL = selP ? [{ t: `💬 ${esc(talk.tk.name)}`, p: [selP.p[0], selP.g + 2.35, selP.p[2]], cls: 'eq sel' }] : [];
     lbPicks = new Map();
-    const lh = built.labels.concat(fres && fres.dyn ? fres.dyn : [], selL, ctxObj && !UNDER_WPS.has(wpId) ? ctxObj.labels : []).filter(l => !(l.far && built.city.real) && (!l.under || UNDER_WPS.has(wpId)) && !(l.over && UNDER_WPS.has(wpId)) && !(l.near && cam.position.distanceTo(_pv.set(l.p[0], l.p[1], l.p[2])) > l.near)).map(l => { const v = new THREE.Vector3(...l.p).project(cam); if (v.z > 1 || v.x < -0.98 || v.x > 0.98 || v.y < -0.95 || v.y > 0.9) return ''; if (l.pick) lbPicks.set(l.pick, { id: l.pick, role: l.role, seed: l.seed ?? 7 }); return `<i class="s3-lb${l.cls ? ' ' + l.cls : ''}"${l.pick ? ` data-pick="${esc(l.pick)}" title="눌러서 이야기 듣기"` : ''} style="left:${((v.x + 1) / 2 * w).toFixed(0)}px;top:${((1 - v.y) / 2 * h).toFixed(0)}px">${l.t}</i>`; }).join('');
-    if (lbHtml !== lh) { $('.s3-lbs').innerHTML = lh; lbHtml = lh; }
+    // 이름표: 기본은 숨김(아이콘으로 켬). 대화 중인 사람 이름만 늘 보인다.
+    // 매 프레임 innerHTML을 새로 쓰지 않고, 같은 이름표 요소를 다시 쓰며 위치만 옮긴다 (레이아웃·GC 부담을 줄여 끊김 방지)
+    const src = ui3.lb ? built.labels.concat(fres && fres.dyn ? fres.dyn : [], selL, ctxObj && !UNDER_WPS.has(wpId) ? ctxObj.labels : []) : selL;
+    const seen = new Set(), lbBox = $('.s3-lbs'), dup = new Map();
+    for (const l of src) {
+      if ((l.far && built.city.real) || (l.under && !UNDER_WPS.has(wpId)) || (l.over && UNDER_WPS.has(wpId))) continue;
+      if (l.near && cam.position.distanceTo(_pv.set(l.p[0], l.p[1], l.p[2])) > l.near) continue;
+      const v = _pv.set(l.p[0], l.p[1], l.p[2]).project(cam);
+      if (v.z > 1 || v.x < -0.98 || v.x > 0.98 || v.y < -0.95 || v.y > 0.9) continue;
+      if (l.pick) lbPicks.set(l.pick, { id: l.pick, role: l.role, seed: l.seed ?? 7 });
+      const base = (l.cls || '') + '|' + l.t + '|' + (l.pick || ''), n = (dup.get(base) || 0) + 1; dup.set(base, n);
+      const key = base + '#' + n; seen.add(key);
+      let el = lbEls.get(key);
+      if (!el) {
+        el = document.createElement('i'); el.className = 's3-lb' + (l.cls ? ' ' + l.cls : ''); el.innerHTML = l.t;
+        if (l.pick) { el.dataset.pick = l.pick; el.title = '눌러서 이야기 듣기'; }
+        lbBox.appendChild(el); lbEls.set(key, el); el._x = el._y = -1;
+      }
+      const x = Math.round((v.x + 1) / 2 * w), y = Math.round((1 - v.y) / 2 * h);
+      if (x !== el._x) { el.style.left = x + 'px'; el._x = x; }
+      if (y !== el._y) { el.style.top = y + 'px'; el._y = y; }
+    }
+    for (const [k, el] of lbEls) if (!seen.has(k)) { el.remove(); lbEls.delete(k); }
   }
   function dispose() {
     disposed = true;

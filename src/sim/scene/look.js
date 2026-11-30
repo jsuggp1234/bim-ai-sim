@@ -15,13 +15,26 @@ void main() {
   gl_Position = p.xyww;
 }`;
 const SKY_F = /* glsl */`
-uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uGround; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uScale;
+uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uGround; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uScale; uniform float uCloud;
 varying vec3 vDir;
+// 구름: 하늘 돔을 평평한 구름 층에 투영해 값 잡음(fbm)으로 뭉게구름을 만든다 (지평선 쪽은 얇고 멀게)
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p) { float a = 0.5, v = 0.0; for (int k = 0; k < 5; k++) { v += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return v; }
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
   vec3 c = h > 0.0 ? mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(uHor, uGround, pow(clamp(-h * 4.0, 0.0, 1.0), 0.7));
   float s = max(dot(d, normalize(uSun)), 0.0);
+  if (uCloud > 0.0 && h > 0.0) {
+    vec2 uv = d.xz / (h + 0.06) * 0.55;
+    float n = fbm(uv * 1.6 + vec2(3.1, 7.7));
+    float cov = smoothstep(0.5, 0.78, n) * smoothstep(0.0, 0.12, h) * uCloud;
+    float lit = 0.82 + 0.18 * pow(s, 3.0);
+    vec3 cc = mix(uHor * 1.05, vec3(1.0, 0.99, 0.97), 0.75) * lit;
+    c = mix(c, cc, cov * 0.85);
+  }
   c += uSunCol * (pow(s, 8.0) * 0.18 + pow(s, 400.0) * 3.0) * step(0.0, h + 0.02);
   gl_FragColor = vec4(c * uScale, 1.0);
   #include <tonemapping_fragment>
@@ -40,7 +53,7 @@ function skyMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
-      uSun: { value: new THREE.Vector3(0.3, 0.6, 0.4) }, uSunCol: { value: new THREE.Color(1, 0.95, 0.85) }, uScale: { value: 1 },
+      uSun: { value: new THREE.Vector3(0.3, 0.6, 0.4) }, uSunCol: { value: new THREE.Color(1, 0.95, 0.85) }, uScale: { value: 1 }, uCloud: { value: 0 },
     },
     vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
   });
@@ -123,7 +136,7 @@ export function createLook(renderer, scene, { lite = false } = {}) {
     });
     // 환경광 세기: 밝은 화면은 하늘빛, 어두운 화면은 도시 야경의 희미한 빛
     envMat.uniforms.uScale.value = dark ? 2.2 : 0.5;
-    skyMat.uniforms.uScale.value = 1;
+    skyMat.uniforms.uScale.value = 1; skyMat.uniforms.uCloud.value = dark ? 0 : 1;
     scene.fog.color.copy(hor);
     fogDensity = dark ? 0.00016 : 0.00011;
     if (cam) scene.fog.density = cam.isPerspectiveCamera ? fogDensity : 0;
@@ -142,9 +155,12 @@ export function createLook(renderer, scene, { lite = false } = {}) {
     size = k;
     composer.setPixelRatio(Math.min(pr, 1.5)); composer.setSize(w, h);
   }
+  // 성능이 모자라면(프레임이 늘어지면) 오클루전을 끈다 — build3d의 화질 조절기가 부른다
+  let aoOn = true;
+  function setAO(on) { aoOn = !!on; }
   function render(c) {
     setCamera(c);
-    if (composer) composer.render(); else renderer.render(scene, c);
+    if (composer && aoOn) composer.render(); else renderer.render(scene, c);
   }
   function dispose() {
     if (envRT) envRT.dispose(); pmrem.dispose();
@@ -152,5 +168,5 @@ export function createLook(renderer, scene, { lite = false } = {}) {
     if (composer) { gtao.dispose(); composer.dispose(); }
     scene.remove(dome);
   }
-  return { applyTheme, setSize, render, setCamera, dispose, get ao() { return !!composer; } };
+  return { applyTheme, setSize, render, setCamera, setAO, dispose, get ao() { return !!composer && aoOn; }, get hasAO() { return !!composer; } };
 }

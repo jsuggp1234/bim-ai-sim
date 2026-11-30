@@ -1,0 +1,60 @@
+/* 시뮬레이션에 집중: 글은 줄이고 아이콘으로. 설명은 ⓘ를 누르면 말풍선으로 (ui/declutter.js). 맨 마지막에 읽힌다. */
+.dc-hide, .declutter .tip-body { display: none !important; }
+/* 아예 숨길 장식 글: 코드 라벨 · 영문 보조 이름 · 시계 */
+.declutter .sx-code-s, .declutter .u-en, .declutter .u-cat, .declutter .u-code, .declutter .top-clock, .declutter #top-proj,
+.declutter .sx-stats > div > span, .declutter .u-top .sx-dot, .declutter .u-foot > span:last-child { display: none !important; }
+
+/* ⓘ 아이콘 */
+.tip-i { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 2px; padding: 0; vertical-align: middle; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; flex: none; }
+.tip-i:hover, .tip-i[aria-expanded="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.tip-i .yic { display: block; }
+.tip-pop { position: fixed; z-index: 200; padding: 9px 12px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 12.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; box-shadow: 0 8px 28px rgba(0, 0, 0, .22); animation: tipIn .14s ease-out; }
+.tip-pop[hidden] { display: none; }
+.tip-pop * { color: inherit !important; font-size: inherit !important; display: inline !important; }
+.tip-pop li { display: block !important; }
+@keyframes tipIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tip-pop { animation: none; } }
+
+/* 머리글: 단계는 아이콘, 지금 단계만 이름 */
+.steps a .si { display: inline-grid; place-items: center; }
+.steps a .si .yic { display: block; }
+.declutter .steps a .n { display: none; }
+.declutter .steps a:not(.cur) .t { display: none; }
+.declutter .top .steps { gap: 0 14px; }
+.declutter .top .brand .sx-dot { display: none; }
+
+/* 바닥글: 출처 한 줄만 */
+.declutter .foot { margin-top: 48px; padding-top: 12px; padding-bottom: 20px; row-gap: 8px; }
+.declutter .foot > div:not(.copy):not(:nth-child(3)) { display: none; }
+.declutter .foot > div:nth-child(3) { display: flex; flex-wrap: wrap; gap: 4px 14px; grid-column: 1 / -1; }
+.declutter .foot > div:nth-child(3) > b { display: none; }
+
+/* 장식용 코드 라벨 (// 04.00 SEC_ …) */
+.declutter .sx-code { display: none; }
+.declutter .sd-t, .declutter .sd-s { display: none; }
+
+/* 공법 작업대: 왼쪽 아이콘 줄은 아이콘만 (이름은 툴팁) */
+.declutter .sws { --dock-w: 48px; }
+.declutter .sws-ic { width: 40px; padding: 9px 2px; }
+.declutter .sws-ic span:not(.sws-badge) { display: none; }
+
+/* 3D 보기 도구: 오른쪽 위 세로 아이콘 줄 */
+.s3-rail { position: absolute; z-index: 4; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 10px; background: color-mix(in srgb, var(--paper) 82%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 6px 20px rgba(0, 0, 0, .08); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.s3-rail button { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.s3-rail button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.s3-rail button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.s3-rail .yic { display: block; width: 18px !important; height: 18px !important; }
+.s3-rail-sep { display: block; height: 1px; margin: 3px 6px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.s3-help { position: absolute; z-index: 4; right: 58px; top: 50%; left: auto; bottom: auto; transform: translateY(-50%); max-width: 220px; padding: 8px 11px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 12px/1.55 var(--f-body); text-shadow: none; pointer-events: none; }
+.s3-help[hidden] { display: none; }
+.s3:not(.s3-now-on) .s3-now { display: none !important; }
+.s3-hud span:empty, .s3-hud .s3-c { display: none; }
+.s3 .s3-vw { display: none; }
+.sws .s3-help { left: auto; bottom: auto; }
+@media (max-width: 560px) {
+  .s3-rail { top: 8px; right: 8px; transform: none; flex-direction: row; }
+  .s3-rail button { width: 30px; height: 30px; }
+  .sws .s3-hud { top: 48px; }
+  .s3-rail-sep { width: 1px; height: auto; margin: 6px 3px; }
+  .s3-help { right: 8px; top: 52px; transform: none; }
+}

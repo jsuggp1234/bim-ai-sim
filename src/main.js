@@ -3,6 +3,9 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import './system.css';
 import './skin.css';
+import './focus.css';
+import { startDeclutter } from './ui/declutter.js';
+import { icon } from './ui/icons.js';
 import { store, currentSite } from './store.js';
 import { pipeline, fmt, won, projKey } from './pipeline.js';
 import { isHousingGen, useOf } from './sim/uses.js';
@@ -51,7 +54,7 @@ function renderSteps(active) {
   document.getElementById('steps').innerHTML = STEPS.map(([k, n, label], i) => {
     const cur = k === act ? ' aria-current="step"' : '';
     const st = k === act ? 'cur' : i <= reached ? 'done' : 'ahead';
-    return `<a href="#/${k}"${cur} class="${st}" title="${n} ${label}${st === 'done' ? ' (완료)' : ''}"><span class="n">${n}</span><span class="t">${label}</span></a>`;
+    return `<a href="#/${k}"${cur} class="${st}" title="${n} ${label}${st === 'done' ? ' (완료)' : ''}" aria-label="${n} ${label}"><span class="si">${icon(k, 17)}</span><span class="n">${n}</span><span class="t">${label}</span></a>`;
   }).join('');
   // 좁은 화면: 지금 단계가 보이도록 단계 줄을 가로로 맞춘다
   const nav = document.getElementById('steps'), curEl = nav.querySelector('[aria-current]');
@@ -177,6 +180,7 @@ function paintFoot() {
 const clockFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 function tick() { document.getElementById('clock').textContent = 'SEOUL ' + clockFmt.format(new Date()); }
 tick(); setInterval(tick, 1000);
+startDeclutter();
 
 // 테마: 기본은 흰 화면, 누르면 어둡게 (고른 값은 'light' / 'dark'로 저장)
 function themeNow() { return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; }
