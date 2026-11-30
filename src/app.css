@@ -1,0 +1,101 @@
+/* 앱 화면: 포트폴리오(STUDIO & LAB)와 같은 로고·글씨, 바 한 줄 + (모바일) 아래 탭 막대, 바닥글 없이 화면을 꽉 채운다. 맨 마지막에 읽힌다. */
+
+/* ---------- 로고: 포트폴리오 상단바와 같게 (STUDIO & LAB, 오른쪽에 작고 연한 회색 YP, 글자 굴리기) ---------- */
+.yp-logo { display: inline-flex; align-items: baseline; gap: 0; font-size: var(--t-m); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.2; color: var(--ink); }
+.yp-logo .logo-yp { margin-left: .6em; font-size: .8em; font-weight: 400; letter-spacing: .04em; color: #9a9a9a; }
+:root:not([data-theme="light"]) .yp-logo .logo-yp { color: #6a6a6a; }
+.roll { display: inline-block; height: 1.2em; overflow: hidden; vertical-align: top; }
+.roll > span { display: block; color: inherit !important; transition: transform .5s var(--ease); }
+.roll > span::after { content: attr(data-t); display: block; }
+a:hover > .roll > span, a:focus-visible > .roll > span { transform: translateY(-1.2em); }
+@media (prefers-reduced-motion: reduce) { .roll > span { transition: none; } }
+
+/* ---------- 글씨: 포트폴리오처럼 가볍게 (제목 300, 굵게는 600까지) ---------- */
+.sx-title, .page-h h1, .sws-t h1 { font-weight: 300 !important; letter-spacing: -0.045em !important; line-height: .98; }
+.sws-t h1 { font-size: 20px; }
+h2, h3, .in-t, .u-name { font-weight: 500 !important; }
+.sws-k dd, .sx-stats dd, .wo-sc { font-weight: 400 !important; }
+b, strong { font-weight: 600; }
+
+/* ---------- 상단바: 한 줄 (로고 · 단계 아이콘 · 밝기) ---------- */
+:root { --top-h: 48px; --tab-h: 0px; }
+body[data-page] { --top-h: 48px; }
+.top { position: sticky; top: 0; z-index: 50; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 48px !important; column-gap: 24px; padding: 0 16px; height: 48px; }
+.top .brand, .top-clock { display: none !important; }
+.yp-logo { grid-column: 1; grid-row: 1; }
+.top .steps { grid-column: 2; grid-row: 1; border-top: 0; margin: 0; padding: 0; justify-content: center; align-self: stretch; }
+.top-r { grid-column: 3; grid-row: 1; }
+body[data-page="intro"] .top { background: var(--paper); }
+/* 바닥글은 앱 화면에서 뺀다 (출처는 각 화면의 ⓘ와 지도 표기에) */
+.foot { display: none !important; }
+#page { min-height: calc(100dvh - var(--top-h) - var(--tab-h)); }
+
+/* ---------- 모바일: 단계는 아래 탭 막대 (앱처럼) ---------- */
+@media (max-width: 760px) {
+  :root, body[data-page] { --top-h: 44px; --tab-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  .top { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 44px !important; height: 44px; padding: 0 14px; padding-top: 0; }
+  .top-r { grid-column: 2; }
+  .top .steps { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; height: var(--tab-h); padding: 0 4px env(safe-area-inset-bottom, 0px); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 !important; background: var(--paper); border-top: 1px solid var(--line); overflow: visible; }
+  .top .steps a { display: grid !important; place-items: center; align-content: center; gap: 3px; border-bottom: 0 !important; padding: 0; min-width: 0; }
+  .top .steps a .t { display: block !important; font-size: 9.5px; letter-spacing: .01em; font-weight: 400; color: inherit; }
+  .top .steps a.cur { color: var(--ink); }
+  .top .steps a.cur .si { position: relative; }
+  .top .steps a.cur .si::after { content: ""; position: absolute; left: 50%; top: -9px; width: 18px; height: 2px; margin-left: -9px; background: var(--ink); }
+  .top::after { display: none; }
+  body { padding-bottom: var(--tab-h); }
+  body[data-page="intro"] .top .steps { display: none; }
+  body[data-page="intro"] { --tab-h: 0px; padding-bottom: 0; }
+}
+
+/* ---------- 단계 머리: 앱 화면처럼 작게, 숫자는 한 줄 ---------- */
+.declutter .sx-head { padding: 20px 16px 14px; gap: 8px 32px; }
+.declutter .sx-title { font-size: clamp(28px, 3.2vw, 48px); }
+.guide { display: none !important; }
+@media (max-width: 760px) {
+  .declutter .sx-head { padding: 14px 14px 10px; }
+  .declutter .sx-title { font-size: 28px; }
+  .declutter .sx-guide { font-size: 12px; }
+  .declutter .sx-guide .g-k { display: none; }
+  .declutter .sx-stats { display: flex; gap: 0; padding-top: 8px; }
+  .declutter .sx-stats > div { flex: 1 1 0; padding: 0 8px; }
+  .declutter .sx-stats dd { font-size: 18px; }
+  .declutter .sx-act .btn { padding: 8px 12px; font-size: 12px; }
+}
+
+/* ---------- 공법: 화면 전체가 시뮬레이션 ---------- */
+.sws { height: calc(100dvh - var(--top-h) - var(--tab-h)) !important; min-height: 0 !important; border-bottom: 0; }
+body[data-page="method"] { overflow: hidden; }
+@media (max-width: 900px) {
+  /* 시뮬레이션이 화면 대부분, 공법은 아래 한 줄 카드로 옆으로 넘기며 고른다 (고르면 바로 위에서 재생) */
+  .sws-stage { flex: 1 1 auto !important; min-height: 0 !important; }
+  .sws-side, .sws.no-side .sws-side { flex: none !important; max-height: 168px; }
+  .sws-side .wz-side { overflow-y: hidden !important; overflow-x: hidden; padding: 6px 0 0 !important; display: flex; flex-direction: column; }
+  .sws-side .in-t { display: none; }
+  .sws-side .wz-opts { display: flex !important; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 0 10px 2px; scrollbar-width: none; }
+  .sws-side .wz-opts::-webkit-scrollbar { display: none; }
+  .sws-side .wo { flex: 0 0 auto; width: 46vw; max-width: 220px; scroll-snap-align: start; }
+  .sws-side .wo-bar { display: none; }
+  .sws-side .wz-go { position: static !important; margin: 6px 0 0 !important; padding: 6px 10px 8px !important; display: flex !important; align-items: center; gap: 8px; }
+  .sws-side .wz-go .btn.big { flex: 1 1 auto; }
+  .sws-side .wz-quick { flex: none; }
+  .sws-side .wz-quick .chipbtn:nth-of-type(2) { display: none; }
+  .sws-top .sws-k > div:nth-child(n+2) dt { display: none; }
+}
+.yp-logo .roll { color: var(--ink) !important; font-weight: 600 !important; }
+@media (max-width: 900px) {
+  .sws-side, .sws.no-side .sws-side { height: 172px; max-height: none; border-top: 1px solid var(--line); }
+  .sws-side .wz-side { flex: 1 1 auto !important; }
+  /* 위 머리: 한 줄 (확정 수 · 공기 · 공사비 · 다음) + 공종 막대 */
+  .sws-top { padding: 6px 10px 6px !important; }
+  .sws-top .sws-t { display: none; }
+  .sws-top .sws-k { flex: 1 1 auto; gap: 14px; }
+  .sws-top .sws-strip { gap: 3px; }
+  .sws-top .sws-strip .st-h { font-size: 11px; }
+}
+@media (max-width: 900px) {
+  .sws .s3-hud.r { display: none !important; }
+  .sws-side .wz-side > .tip-i, .sws-side .wz-go > .tip-i { display: none; }
+  .sws-dock { bottom: 58px !important; padding: 2px !important; }
+  .sws-dock .sws-ic { width: 38px; height: 34px; padding: 4px 2px; }
+  .sws-side .wo { padding: 7px 9px !important; }
+}

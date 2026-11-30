@@ -4,6 +4,7 @@ import './styles.css';
 import './system.css';
 import './skin.css';
 import './focus.css';
+import './app.css';
 import { startDeclutter } from './ui/declutter.js';
 import { icon } from './ui/icons.js';
 import { store, currentSite } from './store.js';

@@ -197,7 +197,7 @@ export function mount(root) {
     const recSet = multi ? L.rec : [L.rec];
     const st = ui.cur < done ? 'done' : 'next';
     const last = ui.cur === N - 1;
-    const goLabel = st === 'next' ? (last ? `${wp.code} 확정 · 모든 공종 완료` : `${wp.code} 확정하고 다음 공종 <span class="ar">→</span>`) : (done >= N ? (last ? '05 4D·간섭으로 <span class="ar">→</span>' : '다음 공종 보기 <span class="ar">→</span>') : (ui.cur + 1 < done ? '다음 공종 보기 <span class="ar">→</span>' : `고를 차례인 ${Lof(done).wp.code}로 <span class="ar">→</span>`));
+    const goLabel = st === 'next' ? (last ? `${wp.code} 확정 · 모든 공종 완료` : `${wp.code} 확정하고 다음 공종 <span class="ar">→</span>`) : (done >= N ? (last ? 'Process <span class="ar">→</span>' : '다음 공종 보기 <span class="ar">→</span>') : (ui.cur + 1 < done ? '다음 공종 보기 <span class="ar">→</span>' : `고를 차례인 ${Lof(done).wp.code}로 <span class="ar">→</span>`));
     $('side').innerHTML = `<div class="ws-h"><span class="sx-code-s">${wp.code} · ${wp.en}</span>${dot(st === 'done' ? 'CONFIRMED' : 'SELECTING', st === 'done' ? 'mute' : 'acc')}</div>
       <h3 class="in-t">${wp.name}</h3>
       <div class="ws-do"><span class="n">${st === 'done' ? '✓' : '1'}</span><span>${st === 'done' ? '확정한 공종 · 다른 공법을 눌러 비교해 볼 수 있어요' : multi ? '쓸 기술을 고르세요 (여러 개 가능)' : `공법 ${ev.filter(e => e.ok).length}개 중 하나를 고르세요 · 누르면 바로 시공 장면이 바뀝니다`}</span></div>
@@ -212,7 +212,7 @@ export function mount(root) {
       <div class="wz-go">
         <button type="button" class="btn ${st === 'next' ? 'acc' : 'ghost'} big" id="wz-go">${goLabel}</button>
         ${st === 'next' && (bulkN() > 1 || N - done > bulkN()) ? `<div class="wz-quick"><span>빠르게</span>${bulkN() > 1 ? `<button type="button" class="chipbtn" id="wz-grp">이 묶음 ${bulkN()}개 AI 추천대로</button>` : ''}${N - done > bulkN() ? `<button type="button" class="chipbtn" id="wz-all">남은 ${N - done}개 모두 AI 추천대로</button>` : ''}</div>` : ''}
-        <span class="note">${st === 'next' ? (last ? '확정하면 05 4D·간섭 단계가 열립니다.' : `확정하면 ${Lof(ui.cur + 1).wp.code} ${Lof(ui.cur + 1).wp.name}${josaIGa(Lof(ui.cur + 1).wp.name)} 열립니다.`) : '이미 확정한 공종입니다. 바꾸면 뒤 공종 판정이 다시 계산됩니다.'}</span>
+        <span class="note">${st === 'next' ? (last ? '확정하면 Process 단계가 열립니다.' : `확정하면 ${Lof(ui.cur + 1).wp.code} ${Lof(ui.cur + 1).wp.name}${josaIGa(Lof(ui.cur + 1).wp.name)} 열립니다.`) : '이미 확정한 공종입니다. 바꾸면 뒤 공종 판정이 다시 계산됩니다.'}</span>
       </div>`;
     fillDeltas();
   }
@@ -482,7 +482,7 @@ export function mount(root) {
     if (ui.cur === done) {
       done = Math.min(N, done + 1); setDone(done);
       renderLog(); renderFx(); gate();
-      if (done >= N) { renderRail(); renderSide(); flash('모든 공종을 확정했습니다. 05 4D·간섭 단계가 열렸습니다.'); return; }
+      if (done >= N) { renderRail(); renderSide(); flash('모든 공종을 확정했습니다. Process 단계가 열렸습니다.'); return; }
       showWp(done);
     } else if (done >= N && ui.cur === N - 1) location.hash = '#/process';
     else showWp(Math.min(done, ui.cur + 1));
@@ -492,7 +492,7 @@ export function mount(root) {
   function confirmTo(n) {
     done = Math.max(done, Math.min(N, n)); setDone(done); ui.grp = null;
     renderLog(); renderFx(); gate();
-    if (done >= N) { ui.cur = N - 1; renderRail(); renderSide(); renderImpact(); flash('모든 공종을 확정했습니다. 05 4D·간섭 단계가 열렸습니다.'); return; }
+    if (done >= N) { ui.cur = N - 1; renderRail(); renderSide(); renderImpact(); flash('모든 공종을 확정했습니다. Process 단계가 열렸습니다.'); return; }
     showWp(done);
   }
   function flash(msg) { const el = document.createElement('p'); el.className = 'wz-flash'; el.setAttribute('role', 'status'); el.textContent = msg; $('side').appendChild(el); }
