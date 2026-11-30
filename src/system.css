@@ -1946,3 +1946,36 @@ body[data-page="method"] .guide { display: none; }
 /* 접힌 섹션이 이어지면 목록처럼 촘촘하게 */
 .folded > .sec-title.fold-h, .folded > .sx-sub.fold-h { padding-top: 15px; padding-bottom: 15px; }
 .folded + .folded, .folded + .sec:has(> .folded), .sec:has(> .folded) + .folded { margin-top: 0 !important; }
+
+/* 03 설계 모델 (IFC) */
+.md .md-drop { display: grid; gap: 12px; justify-items: start; outline: 1px dashed var(--line); outline-offset: -6px; }
+.md .md-drop.on { outline-color: var(--ink); background: var(--panel); }
+.md .md-drop label.btn { cursor: pointer; }
+.md .md-how { margin: 8px 0 0; }
+.md .md-ws { width: 100%; height: min(62svh, 560px); min-height: 380px; }
+.md .md-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .md .md-grid { grid-template-columns: minmax(0, 1fr); } }
+.md .md-plan { width: 100%; height: auto; max-height: 360px; display: block; }
+.md .md-site { fill: none; stroke: var(--muted); stroke-width: .4; stroke-dasharray: 1.6 1; vector-effect: non-scaling-stroke; }
+.md .md-base { fill: color-mix(in srgb, var(--muted) 14%, transparent); stroke: none; }
+.md .md-big { fill: color-mix(in srgb, var(--ink) 10%, transparent); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.md .md-typ { fill: none; stroke: var(--acc, var(--ink)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.md .md-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.md .md-k { display: inline-block; width: 14px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.md .md-k.site { border: 1px dashed var(--muted); }
+.md .md-k.typ { border: 2px solid var(--acc, var(--ink)); }
+.md .md-k.base { background: color-mix(in srgb, var(--muted) 22%, transparent); }
+.md .md-site-in { display: grid; gap: 10px; align-content: start; }
+.md .md-site-in textarea { width: 100%; font: 12px/1.5 var(--mono, monospace); padding: 8px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); resize: vertical; }
+.md .md-pl { margin-top: 8px; }
+.md .md-site-in .chipbtn { justify-self: start; }
+.md .md-warn { margin-bottom: 12px; padding: 12px 14px; }
+.md .md-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.md .md-t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.md .md-t th, .md .md-t td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: var(--t-s, 13px); }
+.md .md-t td:nth-child(2), .md .md-t td:nth-child(3), .md .md-t th:nth-child(2), .md .md-t th:nth-child(3) { text-align: right; }
+.md .md-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 20px; margin: 0 0 12px; }
+.md .md-groups dt { font-size: var(--t-xs, 11px); color: var(--muted); }
+.md .md-groups dd { margin: 2px 0 0; font-size: var(--t-m, 16px); font-variant-numeric: tabular-nums; }
+.md .warn-t { color: var(--warn); }
+.md .btn.dis { opacity: .45; }

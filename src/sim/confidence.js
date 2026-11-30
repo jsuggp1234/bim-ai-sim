@@ -24,7 +24,8 @@ function residuals(g) {
   return y.map((v, i) => v - (my + b * (x[i] - mx)));
 }
 const sd = (a) => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
-const ALL_RES = Object.keys(BENCH_GROUPS).flatMap(residuals);
+// 전체 흩어짐은 큰 사업 묶음만으로 (소규모 건축은 착공신고일 기준이라 성격이 다르다)
+const ALL_RES = Object.keys(BENCH_GROUPS).filter(g => g !== 'small').flatMap(residuals);
 export const SIGMA_ALL = sd(ALL_RES);
 
 // 검증용 현장 통계 (묶음별): 오차율, 평균 치우침, 로그 제곱평균
@@ -54,6 +55,8 @@ export const COST_SIGMA = { verified: 0.13, unverified: 0.2 };
 //  공사비 B: 실제 낙찰 단가로 맞춤(아파트) / D: 맞추지 못함
 export function timeGrade(g) {
   const h = g && holdoutStats(g), n = g ? REAL_SITES.filter(r => r.g === g).length : 0;
+  // 소규모 건축: 실제 현장 흩어짐만 알고 모델을 검증 현장으로 맞춰 본 적은 없다 → 많아야 C
+  if (g === 'small') return n >= 4 ? 'C' : 'D';
   if (h && h.n >= 4 && h.mae <= 0.1) return 'A';
   if ((h && h.n >= 4 && h.mae <= 0.2) || n >= 20) return 'B';
   if (n >= 4) return 'C';
@@ -89,16 +92,19 @@ export function widen(sorted, base, sigma, seed) {
 
 // 계획 하나의 근거 묶음. R = pipeline() 결과
 export function confidence(R) {
-  const g = benchGroup(R.use), mc = R.risk().mc;
+  const gfa = (R.gen.totals.gfaAbove || 0) + (R.gen.totals.gfaBelow || 0);
+  const g = benchGroup(R.use, gfa), mc = R.risk().mc;
   const ms = modelSigma(g), h = g && holdoutStats(g), nReal = g ? REAL_SITES.filter(r => r.g === g).length : 0;
   const t = widen(mc.sortedDays, mc.D0, ms.sigma, 101);
-  const cs = isHousingGen(R.use) ? COST_SIGMA.verified : COST_SIGMA.unverified;
+  // 소규모 건축은 LH 단지 낙찰 단가로 맞춘 범위 밖이다
+  const costOK = isHousingGen(R.use) && g !== 'small';
+  const cs = costOK ? COST_SIGMA.verified : COST_SIGMA.unverified;
   const c = widen(mc.sortedCost, mc.C0, cs, 202);
   const M = 30.44;
   return {
     group: g, groupName: g ? BENCH_GROUPS[g].name : null, nReal, holdout: h, model: ms,
     time: { p10: t.p10 / M, p50: t.p50 / M, p90: t.p90 / M, point: mc.D0 / M, mcP10: mc.days.p10 / M, mcP90: mc.days.p90 / M, sigma: ms.sigma, mcSigma: t.mcSigma, grade: timeGrade(g), pOnTime: t.pBase },
-    cost: { p10: c.p10, p50: c.p50, p90: c.p90, point: mc.C0, sigma: cs, grade: costGrade(R.use) },
+    cost: { p10: c.p10, p50: c.p50, p90: c.p90, point: mc.C0, sigma: cs, grade: costOK ? costGrade(R.use) : 'D' },
     src: { bench: BENCH_SRC, holdout: HOLDOUT_SRC },
   };
 }

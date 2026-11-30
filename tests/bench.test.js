@@ -20,10 +20,13 @@ function run(use, site, mx, proc) {
 }
 const within = (v, ref, tol, msg) => assert.ok(Math.abs(v - ref) / ref <= tol, `${msg}: ${v.toFixed(1)} vs 실제 ${ref.toFixed(1)} (허용 ±${tol * 100}%)`);
 
-test('실제 현장 자료: 82건, 묶음마다 공기가 날짜에서 계산된다', () => {
-  assert.equal(REAL_SITES.length, 82);
+test('실제 현장 자료: 큰 사업 82건 + 소규모 20건, 묶음마다 공기가 날짜에서 계산된다', () => {
+  assert.equal(REAL_SITES.length, 102);
   for (const g of Object.keys(BENCH_GROUPS)) assert.ok(REAL_SITES.some(r => r.g === g), g);
-  REAL_SITES.forEach(r => { assert.ok(r.months > 12 && r.months < 60, r.name); assert.ok(r.gfa > 1e4, r.name); });
+  REAL_SITES.filter(r => r.g !== 'small').forEach(r => { assert.ok(r.months > 12 && r.months < 60, r.name); assert.ok(r.gfa > 1e4, r.name); });
+  const sm = REAL_SITES.filter(r => r.g === 'small');
+  assert.equal(sm.length, 20);
+  sm.forEach(r => { assert.ok(r.months > 5 && r.months < 60, r.name); assert.ok(r.gfa < 12000, r.name); });
   const h = stats(REAL_SITES.filter(r => r.g === 'housing').map(r => r.months));
   assert.ok(h.med > 32 && h.med < 42);
   assert.equal(LH_AWARDS.length, 10);

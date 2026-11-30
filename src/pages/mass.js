@@ -96,7 +96,7 @@ export function mount(root) {
       <h1 class="sx-title" id="m-title"></h1>
       <p class="sx-dim" id="m-dim"></p>
       ${moreDesc('', 'm-intro')}
-      <div class="sx-act"><a class="btn ghost" href="#/site">← Site</a><a class="btn ghost" href="#/schedule">층별 일람표</a><a class="btn acc" href="#/method">Method <span class="ar">→</span></a></div>
+      <div class="sx-act"><a class="btn ghost" href="#/site">← Site</a><a class="btn ghost" href="#/schedule">층별 일람표</a><a class="btn ghost" href="#/model" title="설계가 끝난 IFC 모델로 시뮬레이션">설계 모델(IFC)</a><a class="btn acc" href="#/method">Method <span class="ar">→</span></a></div>
     </div>
   </header>
   <section class="ws" id="m-ws" aria-label="3D 매스 작업 화면">
