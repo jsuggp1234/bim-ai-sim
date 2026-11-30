@@ -7,6 +7,7 @@ import { buildContext } from '../sim/scene/context3d.js';
 import { inPoly, densify } from '../sim/ctxmodel.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { floorParts, formKey } from '../sim/gesture.js';
+import { simTex } from './simtex.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
@@ -185,20 +186,22 @@ export function buildSimContext(ctx, opts) {
   };
   update(Infinity, null);
   // 끊긴 도로 잇기: 가로 모형의 대로 끝(z = ±ZC)과, 모형 자리에서 잘린 지도 도로의 끝을 부드러운 띠로 잇는다
-  const joinM = new THREE.MeshStandardMaterial({ color: 0x4a4c50, roughness: 0.92 }); let nJoin = 0;
+  const joinM = new THREE.MeshStandardMaterial({ color: 0x55575b, roughness: 0.92, map: simTex('asph'), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); let nJoin = 0;
   if (roadX != null) {
     [zone.z0, zone.z1].forEach(zb => {
       const sgn = Math.sign(zb) || 1; let best = null;
       ctxT.roads.forEach(rd => {
         if (rd.bridge || rd.tunnel) return;
-        [[rd.pts[0], rd.pts[1]], [rd.pts[rd.pts.length - 1], rd.pts[rd.pts.length - 2]]].forEach(([e, nx]) => {
+        [[rd.pts[0], rd.pts[1], rd.pts], [rd.pts[rd.pts.length - 1], rd.pts[rd.pts.length - 2], rd.pts.slice().reverse()]].forEach(([e, nx, line]) => {
           if (!e || !nx) return; const x = e[0] + xMid, z = e[1];
           if (Math.abs(z - zb) > 24 || Math.abs(x - roadX) > 70) return;
-          const d = Math.hypot(x - roadX, z - zb), w = rd.w || 8; if (w < 6) return; const ddx = e[0] - nx[0], ddz = e[1] - nx[1]; if (Math.abs(ddz) < 0.5 * Math.hypot(ddx, ddz) || Math.sign(ddz) !== -sgn) return; // 모형 대로 쪽(안쪽)으로 들어오는 길만
-          const sc = d - w * 2; if (!best || sc < best.sc) best = { sc, x, z, w, dx: e[0] - nx[0], dz: e[1] - nx[1] };
+          const d = Math.hypot(x - roadX, z - zb), w = rd.w || 8; if (w < 3 || d > 45 || (rd.rank != null && rd.rank > 3)) return; const ddx = e[0] - nx[0], ddz = e[1] - nx[1], outward = Math.sign(ddz) === -sgn && Math.abs(ddz) >= 0.4 * Math.hypot(ddx, ddz); // 바깥으로 뻗는 길을 먼저
+          const sc = d - w * 2 + (outward ? 0 : 25) + (rd.rank != null ? rd.rank * 4 : 8); if (!best || sc < best.sc) best = { sc, x, z, w, dx: e[0] - nx[0], dz: e[1] - nx[1], line };
         });
       });
       if (!best) return;
+      // 지도 도로 위로 20m쯤 더 겹쳐 들어가 이어 붙인다 (폭이 다를 때 급하게 좁아지지 않게)
+      { let left = 20; const P2 = best.line; for (let i = 1; i < P2.length && left > 0; i++) { const a2 = P2[i - 1], b2 = P2[i], sl = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]); if (sl < 1e-3) continue; const t = Math.min(1, left / sl); best.x = a2[0] + (b2[0] - a2[0]) * t + xMid; best.z = a2[1] + (b2[1] - a2[1]) * t; best.dx = a2[0] - b2[0]; best.dz = a2[1] - b2[1]; left -= sl; } }
       const A = [roadX, zb - sgn * 0.5], B = [best.x, best.z], L = Math.hypot(B[0] - A[0], B[1] - A[1]) + 6, dl = Math.hypot(best.dx, best.dz) || 1;
       const tA = [0, sgn * L * 0.8], tB = [-best.dx / dl * L * 0.8, -best.dz / dl * L * 0.8]; // A: 바깥으로, B: 지도 도로가 뻗는 방향 // B에서 지도 도로 안쪽으로 들어가는 방향의 반대 = 이어지는 방향
       const N = 14, pos = [], idx = [];
@@ -211,9 +214,12 @@ export function buildSimContext(ctx, opts) {
         pos.push(px + ox, 0.07, pz + oz, px - ox, 0.07, pz - oz);
         if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
-      geos.push(g); const m = new THREE.Mesh(g, joinM); m.receiveShadow = true; m.material.side = THREE.DoubleSide; group.add(m); nJoin++;
+      // 위를 보게 감기 (아래를 보면 뒷면 법선이 뒤집혀 검게 보인다)
+      { const ax = pos[3] - pos[0], az = pos[5] - pos[2], bx = pos[6] - pos[0], bz = pos[8] - pos[2]; if (az * bx - ax * bz < 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; } }
+      const uv = []; for (let k = 0; k < pos.length; k += 3) uv.push(pos[k] / 6, pos[k + 2] / 6);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const nm = new Float32Array(pos.length); for (let k = 1; k < nm.length; k += 3) nm[k] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
+      geos.push(g); const m = new THREE.Mesh(g, joinM); m.receiveShadow = true; group.add(m); nJoin++;
     });
   }
   const labels = c3.labels.filter(l => l.text).map(l => ({ t: l.text, p: [l.x + xMid, (l.y || 0) + 14, l.z], cls: 'ctx' }));

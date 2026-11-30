@@ -87,6 +87,7 @@ export function buildCity(X) {
   const C = sc.city, G = sc.G, pw = G.pw, pd = D.pd, Z = D.Z, nb = sc.nb;
   const ZC = Z + 34;
   const geos = [], texs = [], mats2 = [];
+  const before = new Set(root.children);
   const R = rng(7 + Math.round(pw * 13) + Math.round((sc.cond.adj || 0) * 7));
   const labels = [];
   const lanes = C.lanes, laneX = (i) => (lanes[i] ? (lanes[i].x0 + lanes[i].x1) / 2 : null);
@@ -259,9 +260,14 @@ export function buildCity(X) {
   [kitA, kitF].forEach(K => { const n = K.n; K.roofTop.count = Math.min(n.r, K.cap.r); K.tankI.count = Math.min(n.tk, K.cap.tk); K.oduI.count = Math.min(n.od, K.cap.od); K.shopG.count = K.awn.count = K.sign.count = Math.min(n.sh, K.cap.sh); K.balI.count = Math.min(n.bal, K.cap.bal);
     [K.awn, K.sign].forEach(o => { if (o.instanceColor) o.instanceColor.needsUpdate = true; }); });
   // 실제 지도가 왔을 때: 건너편 단면 건물을 숨기고, 지도 건물이 길 건너까지 들어오게 가로 모형 자리를 좁힌다
-  const zoneReal = { x0: Math.min(nb.x0, D.xl) - 3, x1: C.sw2[1] + 0.6, z0: -ZC, z1: ZC };
+  // 실제 지도가 오면 가로 모형은 현장 앞(횡단보도까지)만 남기고, 그 밖은 지도의 실제 도로·건물이 잇는다
+  const Zf = Math.min(ZC, zx + 7);
+  const zoneReal = { x0: Math.min(nb.x0, D.xl) - 3, x1: C.sw2[1] + 0.6, z0: -Zf, z1: Zf };
+  const clipPl = [new THREE.Plane(new THREE.Vector3(0, 0, -1), Zf), new THREE.Plane(new THREE.Vector3(0, 0, 1), Zf)];
+  let cityMats = null, mine = null;
+  const collectMats = () => { const set = new Set(); (mine || []).forEach(o => { o.traverse(q => { if (!q.material) return; (Array.isArray(q.material) ? q.material : [q.material]).forEach(m => { if (!m.userData.above && !(m.clippingPlanes && m.clippingPlanes.length && m.clippingPlanes !== clipPl)) set.add(m); }); }); }); return [...set]; };
   let realOn = false;
-  function setReal(on) { realOn = !!on; [...kitF.walls, kitF.roofTop, kitF.tankI, kitF.oduI, kitF.shopG, kitF.awn, kitF.sign, kitF.balI].forEach(o => { o.visible = !realOn; }); }
+  function setReal(on) { realOn = !!on; if (!cityMats) cityMats = collectMats(); cityMats.forEach(m => { const want = realOn ? clipPl : null; if (m.clippingPlanes !== want) { m.clippingPlanes = want; m.needsUpdate = true; } }); [...kitF.walls, kitF.roofTop, kitF.tankI, kitF.oduI, kitF.shopG, kitF.awn, kitF.sign, kitF.balI].forEach(o => { o.visible = !realOn; }); }
   labels.push({ t: `${C.roadName || (lanes.length >= 4 ? '대로' : '도로')} · 왕복 ${lanes.length}차로`, p: [(C.road[0] + C.road[1]) / 2, 0.6, ZC - 18] });
 
   // ---------- 현장 출입구: 게이트 · 세륜 · 경비실 · 사무실 컨테이너 ----------
@@ -363,6 +369,7 @@ export function buildCity(X) {
     }
     ofc.count = Math.min(n, ofc.instanceMatrix.count); ofcW.count = Math.min(nw, ofcW.instanceMatrix.count); stair.count = Math.min(ns, stair.instanceMatrix.count); [ofc, ofcW, stair].forEach(o => { o.instanceMatrix.needsUpdate = true; });
   }
+  mine = root.children.filter(o => !before.has(o));
   return {
     frame, offices, labels, laneX, ZC, zx, surfs, ground, zone, zoneReal, setReal, get real() { return realOn; }, gate: { x: gx, z0: gz0, z1: gz1 },
     dispose() { detail.dispose(); people.dispose(); geos.forEach(g => g.dispose()); texs.forEach(t => t.dispose()); mats2.forEach(m => m.dispose()); },

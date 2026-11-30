@@ -159,7 +159,7 @@ export function createSim3D(host, opts = {}) {
   const TIER = deviceTier(), LITE = TIER.lite;
   const renderer = new THREE.WebGLRenderer({ antialias: !TIER.lost, alpha: false, stencil: true, powerPreference: TIER.mobile ? 'default' : 'high-performance', preserveDrawingBuffer: !!opts.preserve });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TIER.dprMax));
-  renderer.setClearColor(BG, 1);
+  renderer.setClearColor(BG, 1); renderer.localClippingEnabled = true; // 실제 지도일 때 가로 모형을 현장 앞까지만 자른다
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
