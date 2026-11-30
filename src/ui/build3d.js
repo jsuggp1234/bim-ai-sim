@@ -371,7 +371,8 @@ export function createSim3D(host, opts = {}) {
       if (!o || o.userData.twin) return o;
       const t = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, o.material, 1) : new THREE.Mesh(o.geometry, o.material);
       if (o.isInstancedMesh) { t.instanceMatrix = o.instanceMatrix; t.instanceColor = o.instanceColor; t.frustumCulled = false; t.count = 0; }
-      t.userData.src = o; t.userData.front = front; t.userData.support = !!o.userData.support || !(o.material && o.material.transparent && (o.material.opacity ?? 1) < 0.7); // 지하 공종에서 반투명으로 보여도 디딤 면 o.userData.twin = t; mirror.add(t); twins.push(t); return t;
+      t.userData.src = o; t.userData.front = front; t.userData.support = !!o.userData.support || !(o.material && o.material.transparent && (o.material.opacity ?? 1) < 0.7); // 지하 공종에서 반투명으로 보여도 디딤 면
+      o.userData.twin = t; mirror.add(t); twins.push(t); return t;
     };
     const ground = new THREE.Group(); root.add(ground);
     const SURF = 0.5; // 지표 (쇄석·포장) 두께
