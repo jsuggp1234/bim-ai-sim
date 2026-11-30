@@ -37,7 +37,7 @@ export function optProc(x, pp) {
 // 설계 모델(IFC)을 불러온 경우의 대지: 위치·지반·주변 맥락은 고른 택지 그대로, 면적·비례·방향은 직접 넣은 대지 경계(없으면 건물 둘레 6m)
 export function modelSite(site, m) {
   const b = m.site || defaultSiteFor(m);
-  return { ...site, area: b.area, aspect: Math.max(1, b.aspect || 1), rot: b.rot ?? 0, off: undefined, fit: undefined, fullArea: b.area, phase: false,
+  return { ...site, ...(b.lat != null ? { lat: b.lat, lng: b.lng, addr: b.addr, zone: b.zone } : {}), area: b.area, aspect: Math.max(1, b.aspect || 1), rot: b.rot ?? 0, off: undefined, fit: undefined, fullArea: b.area, phase: false,
     netRatio: 100, generic: true, manual: true, model: m.name, boundary: b.src };
 }
 

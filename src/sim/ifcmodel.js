@@ -137,9 +137,13 @@ export function parseBoundary(text) {
   // 닫는 점(첫 점 반복)은 뺀다
   const f = pts[0], l = pts[pts.length - 1];
   if (pts.length > 3 && Math.hypot(f[0] - l[0], f[1] - l[1]) < 1e-6) pts = pts.slice(0, -1);
+  return boundaryFrom(pts);
+}
+// 대지 경계 점(m) → 면적·비례·방향·채움 비율. 좌표 붙여넣기와 지번 조회(V-World 필지)가 같이 쓴다
+export function boundaryFrom(pts, src = 'poly') {
   const area = polyArea(pts);
   if (area < 20) return { error: `면적이 ${area.toFixed(1)}㎡로 너무 작습니다. 단위가 m인지 확인해 주세요 (mm 좌표면 1000으로 나눠 넣기)` };
   if (area > 5e6) return { error: '면적이 500만㎡를 넘습니다. 단위가 m인지 확인해 주세요' };
   const R = mbr(pts);
-  return { area: Math.round(area), aspect: +(R.w / Math.max(1, R.d)).toFixed(2), rot: Math.round(R.angle), fill: +(area / (R.w * R.d)).toFixed(2), n: pts.length, pts, src: 'poly' };
+  return { area: Math.round(area), aspect: +(R.w / Math.max(1, R.d)).toFixed(2), rot: Math.round(R.angle), fill: +(area / (R.w * R.d)).toFixed(2), n: pts.length, pts, src };
 }
