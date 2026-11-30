@@ -12,6 +12,7 @@ import { mapCardHTML, ctxBadge } from '../ui/mapcard.js';
 import { createViewer } from '../sim/viewer.js';
 import { store, massParamsFromStage1, currentSite, paramsForSite, fitFromMap, saveFacts, fitKey } from '../store.js';
 import { fmt, onThemeChange } from '../pipeline.js';
+import { parcelHTML, bindParcel } from '../ui/parcel.js';
 import { moreDesc } from '../ui/sys.js';
 import { foldGroups } from '../ui/fold.js';
 
@@ -109,6 +110,7 @@ export function mount(root) {
           <label class="label-sm" for="m-site">택지</label>
           <select id="m-site"></select>
           <div class="custom-site" id="m-custom" hidden></div>
+          ${parcelHTML('m', store.get().site)}
           <div class="map-state" id="m-map" role="status"></div>
         </div>
         <div class="src-banner" id="m-src"></div>
@@ -637,6 +639,9 @@ export function mount(root) {
     if (id === 'custom') applySite({ ...CUSTOM_DEFAULT, id: 'custom' }, true);
     else applySite({ id }, true);
   });
+  // 지번 → 실제 필지 (V-World): 필지 자리·면적·방향으로 '직접 입력한 택지'를 만든다
+  bindParcel(root, 'm', { alive: () => alive, onSite: (sel) => applySite(sel, true),
+    base: () => { const cur = store.get().site || {}; return cur.id === 'custom' ? { ...CUSTOM_DEFAULT, ...cur } : { area: site.area, units: site.units, maxFloors: site.maxFloors, zoning: site.zoning, fabric: site.fabric, avgUnit: site.avgUnit }; } });
   let csT = 0;
   $('m-custom').addEventListener('change', e => {
     const k = e.target.dataset.cs; if (!k) return;
