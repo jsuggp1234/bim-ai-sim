@@ -100,40 +100,85 @@ export function buildSimContext(ctx, opts) {
   const geos = [];
   let nPlan = 0;
   const main = G.main;
-  (gen && gen.bldgs ? gen.bldgs : []).forEach(b => {
+  // 단지 전체 공사: 다른 동도 공정표대로 층마다 올라간다 (골조 → 외장 마감, 아직 안 지은 층은 반투명 계획 볼륨)
+  // 층마다 두 조각: 슬래브 끝(띠) + 0.35m 들인 창 띠 → 골조 단계에는 층 띠가 드러나고, 마감되면 창 띠가 유리색이 된다
+  const fin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.08 });
+  const str = new THREE.MeshStandardMaterial({ color: 0xb8b5ad, roughness: 0.92 });
+  const mastM = new THREE.MeshStandardMaterial({ color: 0xf2b134, roughness: 0.6, metalness: 0.3 });
+  const prog = [], bounds = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, h: 0 };
+  const ringsOf = (b, f, inset) => {
+    if (b.parts && b.parts.length) return floorParts(b, f).map(q => {
+      const c = Math.cos(q.a || 0), sn = Math.sin(q.a || 0), hw = Math.max(0.5, q.w / 2 - inset), hd = Math.max(0.5, q.d / 2 - inset);
+      return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sv]) => F.to(plan.toWorld(q.cu + su * hw * c - sv * hd * sn, q.cv + su * hw * sn + sv * hd * c)));
+    });
+    const R = b.rect; return [[[R.u0 + inset, R.v0 + inset], [R.u1 - inset, R.v0 + inset], [R.u1 - inset, R.v1 - inset], [R.u0 + inset, R.v1 - inset]].map(([u, v]) => F.to(plan.toWorld(u, v)))];
+  };
+  const ext = (ring, y0, y1, col) => {
+    const g0 = new THREE.ExtrudeGeometry(new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: Math.max(0.05, y1 - y0), bevelEnabled: false });
+    g0.rotateX(-Math.PI / 2); g0.translate(0, y0, 0); const g = g0.index ? g0.toNonIndexed() : g0; if (g !== g0) g0.dispose();
+    const n = g.attributes.position.count, cs = new Float32Array(n * 3); for (let i = 0; i < n; i++) cs.set(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(cs, 3));
+    g.deleteAttribute('uv'); return g;
+  };
+  const SPAN = [0.93, 0.92, 0.89], GLASS = [0.36, 0.47, 0.56], SOLID = [0.86, 0.84, 0.8];
+  (gen && gen.bldgs ? gen.bldgs : []).forEach((b, bi) => {
     if (b === main || b.kind === 'basement' || !b.rect) return;
     const h = b.height || (b.floors && b.floors.length ? b.floors[b.floors.length - 1].y1 : 0); if (!(h > 2)) return;
     const R = b.rect, cs = [[R.u0, R.v0], [R.u1, R.v0], [R.u1, R.v1], [R.u0, R.v1]].map(([u, v]) => F.to(plan.toWorld(u, v)));
     if (cs.some(([x, z]) => x > zone.x0 - 2 && x < zone.x1 + 2 && z > zone.z0 - 2 && z < zone.z1 + 2)) return;
-    // 형태 제스처(셋백·캔틸레버·트위스트 등)가 있으면 같은 판이 이어지는 층끼리 묶어 층마다 실제 판으로 쌓는다
-    if (b.parts && (b.floors || []).some(f => f.g || (f.s && f.s !== 1))) {
-      const pieces = [], fl = b.floors;
-      for (let i = 0; i < fl.length;) {
-        let j = i; const k = formKey(fl[i]); while (j + 1 < fl.length && formKey(fl[j + 1]) === k) j++;
-        const y0 = fl[i].y0 ?? 0, y1 = fl[j].y1 ?? h;
-        if (y1 > y0 + 0.1) floorParts(b, fl[i]).forEach(q => {
-          const c = Math.cos(q.a || 0), sn = Math.sin(q.a || 0), hw = q.w / 2, hd = q.d / 2;
-          const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sv]) => F.to(plan.toWorld(q.cu + su * hw * c - sv * hd * sn, q.cv + su * hw * sn + sv * hd * c)));
-          const gg = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false });
-          gg.rotateX(-Math.PI / 2); gg.translate(0, y0, 0); pieces.push(gg.index ? gg.toNonIndexed() : gg);
-        });
-        i = j + 1;
+    const fl = (b.floors && b.floors.length ? b.floors : [{ y0: 0, y1: h }]);
+    const glassy = !['whs', 'ramp', 'dock', 'tank', 'stack', 'rack', 'column', 'hrsg', 'fab', 'dhall', 'turbine', 'furnace'].includes(b.kind);
+    const pieces = [], off = [0];
+    fl.forEach(f => {
+      const y0 = f.y0 ?? 0, y1 = f.y1 ?? h, band = Math.min(0.5, (y1 - y0) * 0.18);
+      if (y1 > y0 + 0.1) {
+        ringsOf(b, f, 0).forEach(r => pieces.push(ext(r, y1 - band, y1, SPAN)));
+        ringsOf(b, f, f.roof ? 0.6 : 0.35).forEach(r => pieces.push(ext(r, y0, y1 - band, glassy && !f.roof ? GLASS : SOLID)));
       }
-      if (pieces.length) {
-        const g = mergeGeometries(pieces); pieces.forEach(x => x.dispose());
-        if (g) { geos.push(g); const m = new THREE.Mesh(g, pmG); m.renderOrder = 2; planG.add(m); nPlan++; return; }
-      }
-    }
-    const sh = new THREE.Shape(cs.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2); geos.push(g);
-    const m = new THREE.Mesh(g, pm); m.renderOrder = 2; planG.add(m);
-    const eg = new THREE.EdgesGeometry(g, 30); geos.push(eg); planG.add(new THREE.LineSegments(eg, lm));
+      off.push(pieces.reduce((n, g) => n + g.attributes.position.count, 0));
+    });
+    if (!pieces.length) return;
+    const g = mergeGeometries(pieces); pieces.forEach(x => x.dispose()); if (!g) return;
+    g.computeBoundingSphere();
+    // 같은 정점 버퍼를 세 개의 그리기 범위로: 마감 / 골조 / 계획
+    const view = (m, ro) => { const v = new THREE.BufferGeometry(); Object.entries(g.attributes).forEach(([k, a]) => v.setAttribute(k, a)); v.boundingSphere = g.boundingSphere; geos.push(v); const o = new THREE.Mesh(v, m); o.renderOrder = ro; o.castShadow = m !== pmG; planG.add(o); return o; };
+    const oF = view(fin, 1), oS = view(str, 1), oG = view(pmG, 2);
+    geos.push(g);
+    // 타워크레인(골조 중인 동): 마스트 + 지브. 동 판 한쪽 바깥에 선다
+    const ctr = cs.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]), e0 = [cs[1][0] - cs[0][0], cs[1][1] - cs[0][1]], L0 = Math.hypot(...e0) || 1;
+    const mx = ctr[0] - (cs[3][0] - cs[0][0]) * 0.5 - (cs[3][0] - cs[0][0]) / (Math.hypot(cs[3][0] - cs[0][0], cs[3][1] - cs[0][1]) || 1) * 4, mz = ctr[1] - (cs[3][1] - cs[0][1]) * 0.5 - (cs[3][1] - cs[0][1]) / (Math.hypot(cs[3][0] - cs[0][0], cs[3][1] - cs[0][1]) || 1) * 4;
+    const crane = new THREE.Group(); crane.visible = false; planG.add(crane);
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1, 1.8), mastM); mast.castShadow = true; crane.add(mast); geos.push(mast.geometry);
+    const jibL = Math.max(30, Math.min(60, L0 * 1.1)), jib = new THREE.Mesh(new THREE.BoxGeometry(jibL + 12, 1.4, 1.2), mastM); jib.castShadow = true; crane.add(jib); geos.push(jib.geometry);
+    crane.position.set(mx, 0, mz); jib.rotation.y = -Math.atan2(e0[1], e0[0]);
+    jib.position.set(Math.cos(Math.atan2(e0[1], e0[0])) * (jibL / 2 - 6), 0, Math.sin(Math.atan2(e0[1], e0[0])) * (jibL / 2 - 6));
+    prog.push({ bi, fl, off, oF, oS, oG, crane, mast, jib, h, n: off[off.length - 1] });
+    cs.forEach(([x, z]) => { bounds.x0 = Math.min(bounds.x0, x); bounds.x1 = Math.max(bounds.x1, x); bounds.z0 = Math.min(bounds.z0, z); bounds.z1 = Math.max(bounds.z1, z); }); bounds.h = Math.max(bounds.h, h);
     nPlan++;
   });
+  // tau: 공정표의 날(일), S: schedule 결과. 층별 골조 완료(fEnd)·창호 완료(tWin) 기준
+  let lastK = '';
+  const update = (tau, S) => {
+    const key = `${Math.round(tau)}|${S ? S.end : 0}`; if (key === lastK) return; lastK = key;
+    prog.forEach(q => {
+      const rec = S && S.blds ? S.blds.get(q.bi) : null;
+      let nS = 0, nF = 0;
+      if (rec && rec.floors) {
+        rec.floors.forEach((fi, k) => { const e = Array.isArray(rec.fEnd[k]) ? rec.fEnd[k][1] : rec.fEnd[k]; if (e <= tau) nS = Math.max(nS, fi + 1); const w = rec.tWin && rec.tWin[k]; if (w && w[1] <= tau) nF = Math.max(nF, fi + 1); });
+        if (tau >= rec.structEnd) nS = q.fl.length; if (tau >= rec.skinE) nF = q.fl.length;
+      } else if (!S) { nS = nF = q.fl.length; }
+      nF = Math.min(nF, nS);
+      q.oF.geometry.setDrawRange(0, q.off[nF]); q.oS.geometry.setDrawRange(q.off[nF], q.off[nS] - q.off[nF]); q.oG.geometry.setDrawRange(q.off[nS], q.n - q.off[nS]);
+      q.oF.visible = nF > 0; q.oS.visible = nS > nF; q.oG.visible = nS < q.fl.length;
+      const up = rec && tau >= rec.structStart - 20 && tau < rec.structEnd + 15;
+      q.crane.visible = !!up;
+      if (up) { const top = nS > 0 ? (q.fl[nS - 1].y1 ?? q.h) : 0, H = Math.max(top, 0) + 14; q.mast.scale.y = H; q.mast.position.y = H / 2; q.jib.position.y = H + 0.7; }
+    });
+  };
+  update(Infinity, null);
   const labels = c3.labels.filter(l => l.text).map(l => ({ t: l.text, p: [l.x + xMid, (l.y || 0) + 14, l.z], cls: 'ctx' }));
   return {
-    group, mask, labels, frame: F,
+    group, mask, labels, frame: F, update, bounds: prog.length ? bounds : null,
     stats: { ...c3.stats, plan: nPlan, shift: F.shift },
-    dispose() { c3.dispose(); maskG.dispose(); maskM.dispose(); pm.dispose(); pmG.dispose(); lm.dispose(); geos.forEach(g => g.dispose()); },
+    dispose() { c3.dispose(); maskG.dispose(); maskM.dispose(); pm.dispose(); pmG.dispose(); lm.dispose(); fin.dispose(); str.dispose(); mastM.dispose(); geos.forEach(g => g.dispose()); },
   };
 }

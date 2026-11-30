@@ -9,7 +9,7 @@ import { GROUND } from '../sim/kr-sites.js';
 import { pipeline, fmt, won, setMethodState, setOptState, tip, projKey } from '../pipeline.js';
 import { store } from '../store.js';
 import { dot, hbar, escH } from '../ui/sys.js';
-import { wpImpact, delta, vsBaseline, sectionGeom, wpLabel, optName } from '../sim/impact.js';
+import { wpImpact, delta, vsBaseline, sectionGeom, simBuildings, wpLabel, optName } from '../sim/impact.js';
 import { makeScene, frame, roiFor, lerpRoi, winFor, lensFor, stepAt, stepToP } from '../ui/buildsim.js';
 import { workFig, workInfo, classify } from '../ui/workstep.js';
 
@@ -65,7 +65,11 @@ export function mount(root) {
   // 휴대폰 폭에서는 세로형 화면으로 다시 그린다
   const mqN = window.matchMedia('(max-width: 560px)'), onMq = () => draw();
   const $ = (id) => root.querySelector('#' + id);
-  let alive = true, scene = null, G = sectionGeom(R.gen, R.d), imp = null, marks = [];
+  // 동 선택: 단지의 어느 동을 자세히 볼지 (없으면 대표 동). 단지 전체 보기에서는 다른 동도 공정표대로 올라간다
+  let pick = null;
+  try { pick = localStorage.getItem('bim.simBldg') || null; } catch { /* 저장소 없음 */ }
+  const Rp = () => ({ ...R, pick });
+  let alive = true, scene = null, G = sectionGeom(R.gen, R.d, pick), imp = null, marks = [];
 
   const nOpt = WPS.reduce((s2, w) => s2 + w.opts.length, 0);
   const popBody = {
@@ -268,7 +272,7 @@ export function mount(root) {
     const L = Lof(ui.cur), wpId = L.wp.id, bo = baseOpt(L);
     const lab = L.wp.multi ? '기술 없이 했을 때 대비' : v && v.same ? '전통 공법과 같은 선택' : v && v.na ? `전통 공법(${optName(wpId, bo)})은 이 현장에서 불가` : `전통 공법(${escH(optName(wpId, bo))}) 대비`;
     const cell = (k, val, cls) => `<div><dt>${k}</dt><dd class="${cls}">${val}</dd></div>`;
-    const W = winFor(scene || makeScene(R, []), wpId);
+    const W = winFor(scene || makeScene(Rp(), []), wpId);
     return `<span class="ik-l">${lab}</span><dl>${v ? [
       cell('총 공기', Math.abs(v.days) < 1 ? '±0일' : `${sgn(v.days)}일`, tone(v.days)),
       cell('공사비', Math.abs(v.cost) < 5000 ? '±0' : sgn(v.cost, won), tone(v.cost)),
@@ -279,7 +283,7 @@ export function mount(root) {
 
   // ---------- 시뮬레이션 ----------
   const known = () => WPS.slice(0, Math.max(done, ui.cur + 1)).map(w => w.id);
-  function rebuildScene() { scene = makeScene(R, known()); }
+  function rebuildScene() { scene = makeScene(Rp(), known()); }
   function stepsOf() {
     const L = Lof(ui.cur);
     if (L.wp.multi) return L.chosen.length ? L.chosen.map(id => { const o = L.wp.opts.find(x => x.id === id); return { t: o.name.split(' (')[0], d: (o.how || []).join(' → '), opt: id, w: (o.how || [o.name])[0] }; }) : [{ t: '품질·안전 기술 없음', d: '', opt: '' }];
@@ -392,7 +396,9 @@ export function mount(root) {
       if (!alive) return;
       if (!mod.webglOK()) throw new Error('이 기기·브라우저에서 WebGL을 쓸 수 없습니다');
       $('sim').innerHTML = '';
-      v3 = mod.createSim3D($('sim'), { plan: R.gen.plan, gen: R.gen, useMap: store.get().useMap !== false });
+      v3 = mod.createSim3D($('sim'), { plan: R.gen.plan, gen: R.gen, useMap: store.get().useMap !== false,
+        bldgs: () => simBuildings(R.gen).map(b => ({ id: b.id, kind: b.kind, h: b.height || 0, n: (b.floors || []).filter(f => !f.roof).length, cur: b.id === G.main.id })),
+        onPick: (id) => { pick = id; try { localStorage.setItem('bim.simBldg', id || ''); } catch { /* 저장소 없음 */ } G = sectionGeom(R.gen, R.d, pick); rebuildScene(); renderImpact(); draw(); kick(); } });
       main2d = false;
     } catch (e) { console.warn(e); v3 = null; main2d = true; flash(`3D를 열 수 없어 2D 단면으로 보여 줍니다. (${e.message})`); }
     v3Loading = false;
@@ -468,7 +474,7 @@ export function mount(root) {
   function renderAll(src) {
     if (src !== 'cond') renderCond(); else syncCond();
     if (src !== 'prio') renderPrio(); else syncPrio();
-    G = sectionGeom(R.gen, R.d);
+    G = sectionGeom(R.gen, R.d, pick);
     rebuildScene(); if (!ui.roi) setRoi(true);
     renderRail(); renderSide(); renderImpact(); renderSteps(); renderLog(); renderFx(); gate();
     draw();

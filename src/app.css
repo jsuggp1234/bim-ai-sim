@@ -148,3 +148,17 @@ body { font-size: var(--t-m); line-height: 1.45; letter-spacing: -0.01em; }
 .to-next { display: flex; justify-content: flex-end; padding: 10px 16px 18px; max-width: var(--max); margin: 0 auto; }
 .to-next .btn { min-width: 220px; justify-content: center; }
 @media (max-width: 760px) { .to-next { padding: 8px 14px 14px; } .to-next .btn { width: 100%; padding: 13px 14px; } }
+
+/* 동 고르기 */
+.s3-pick { position: absolute; z-index: 6; right: 58px; top: 50%; transform: translateY(-50%); width: min(340px, calc(100% - 80px)); max-height: min(70%, 460px); display: flex; flex-direction: column; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--paper) 94%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 10px 30px rgba(0,0,0,.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.s3-pick[hidden] { display: none; }
+.s3-pick-h { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; font-size: var(--t-m, 10.5px); }
+.s3-pick-h span { color: var(--ink-3, #888); font-size: var(--t-s, 9px); }
+.s3-pick-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; overflow: auto; }
+.s3-pick-g button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); cursor: pointer; text-align: left; font: inherit; font-size: var(--t-s, 9px); }
+.s3-pick-g button b { font-weight: 600; font-size: var(--t-m, 10.5px); }
+.s3-pick-g button span { color: var(--ink-3, #888); }
+.s3-pick-g button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.s3-pick-g button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.s3-pick-g button[aria-pressed="true"] span { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+@media (max-width: 700px) { .s3-pick { right: 8px; left: 8px; width: auto; top: 48px; transform: none; max-height: 60%; } }
