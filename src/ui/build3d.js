@@ -254,7 +254,7 @@ export function createSim3D(host, opts = {}) {
     if (key === ctxKey && ctxObj) { built.city.ground.forEach(o => { o.visible = false; }); return; }
     if (ctxObj) { scene.remove(ctxObj.group); ctxObj.dispose(); ctxObj = null; }
     try {
-      ctxObj = buildSimContext(ctxSrc, { plan, gen, G, roadX, zone, near: { x0: D.xl, x1: D.xr, z0: -D.Z, z1: D.Z }, P, lite: LITE, renderer });
+      ctxObj = buildSimContext(ctxSrc, { plan, gen, G, roadX, roadW: C && C.road ? C.road[1] - C.road[0] : 14, zone, near: { x0: D.xl, x1: D.xr, z0: -D.Z, z1: D.Z }, P, lite: LITE, renderer });
       ctxObj.group.traverse(o => { if (o.isMesh && o !== ctxObj.mask) { o.receiveShadow = true; } });
       scene.add(ctxObj.group); ctxKey = key;
       built.city.ground.forEach(o => { o.visible = false; });

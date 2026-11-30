@@ -188,10 +188,12 @@ export const TREE_SPECIES = {
   shrub: { tint: [0.84, 1.04, 0.78], bark: [1, 1, 1] },
 };
 function lump(r, cx, cy, cz, sx = 1, sy = 1, sz = 1, det = 1, seed = 0) {
-  const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position;
+  const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position, nm = g.attributes.normal;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + 0.11 * Math.sin(x * 23.1 + seed * 3.7) * Math.cos(y * 19.7 - seed) + 0.06 * Math.sin(z * 31.3 + seed * 1.3);
     p.setXYZ(i, x * n * sx + cx, y * n * sy + cy, z * n * sz + cz);
+    // 둥근 법선 (타원체): 각진 면이 깨진 조각처럼 보이지 않게 덩어리 전체를 부드럽게 음영
+    const ax = x / sx, ay = y / sy, az = z / sz, l = Math.hypot(ax, ay, az) || 1; nm.setXYZ(i, ax / l, ay / l, az / l);
   }
   return g;
 }
