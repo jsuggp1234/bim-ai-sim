@@ -8,6 +8,7 @@ import { inPoly, centroid, ringArea, densify } from './ctxmodel.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const RAD = Math.PI / 180;
+const SEA_GAP = 70; // 해안선에서 이만큼(m)은 대지로 쓰지 않는다 (해변·호안)
 
 // 대지 직사각형 (월드 좌표 → 대지 좌표 변환 포함)
 function rectOf(A, asp, rotDeg, off) {
@@ -49,8 +50,10 @@ function scoreAt(M, A, asp, rot, off) {
   // 큰길·철도가 대지 안을 지나면 크게, 골목은 조금 (재개발 대지 안의 골목은 없어진다)
   for (const p of M.roadPts) if (ins(p[0], p[1], 2)) s += p[2];
   for (const p of M.railPts) if (ins(p[0], p[1], 0)) s += 14 * p[2];
-  // 물 · 고층 건물 · 숲
-  for (const p of M.waterPts) if (ins(p[0], p[1], 0)) s += 60;
+  // 물 · 고층 건물 · 숲. 물 위에는 짓지 않는다 (한 칸 14m × 14m마다 크게)
+  for (const p of M.waterPts) if (ins(p[0], p[1], 0)) s += 260;
+  // 바다는 해안선 바로 뒤도 피한다: 지도에 따로 없는 모래사장·방파제·해안 산책로가 해안선에서 수십 m 이어진다
+  for (const p of M.seaPts) if (ins(p[0], p[1], -SEA_GAP)) s += ins(p[0], p[1], -SEA_GAP / 2) ? 22 : 9;
   for (const p of M.greenPts) if (ins(p[0], p[1], 0)) s += p[2];
   for (const b of M.bld) if (ins(b[0], b[1], 0)) s += b[2];
   // 접도: 대지 변에서 3~30m 안에 차도가 변과 나란히 지나면 좋다 (출입구를 낼 길)
@@ -74,7 +77,7 @@ export function fitSite(raw, site, opts = {}) {
   const reach = Math.sqrt(A) * 0.9 + 260;
   const near = (p) => Math.hypot(p[0], p[1]) < reach;
   // 표본점으로 미리 풀어 둔다
-  const M = { roadPts: [], railPts: [], waterPts: [], greenPts: [], bld: [] };
+  const M = { roadPts: [], railPts: [], waterPts: [], seaPts: [], greenPts: [], bld: [] };
   (raw.roads || []).forEach(r => {
     if (r.bridge) return;
     const cost = r.rank >= 6 ? 9 : r.rank === 5 ? 4.5 : r.rank >= 3 ? 0.8 : 0.25; // m당 벌점 (표본 간격 8m)
@@ -82,13 +85,15 @@ export function fitSite(raw, site, opts = {}) {
     for (let i = 1; i < pts.length; i++) { const p = pts[i]; if (near(p)) M.roadPts.push([p[0], p[1], cost * 8, r.rank, 8]); }
   });
   (raw.rails || []).forEach(r => { if (r.bridge) return; densify(r.pts, 8).forEach(p => { if (near(p)) M.railPts.push([p[0], p[1], 8]); }); });
-  const grid = (ring, step, out, val) => {
+  const grid = (ring, step, out, val, lim = reach) => {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     ring.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
-    x0 = Math.max(x0, -reach); x1 = Math.min(x1, reach); z0 = Math.max(z0, -reach); z1 = Math.min(z1, reach);
+    x0 = Math.max(x0, -lim); x1 = Math.min(x1, lim); z0 = Math.max(z0, -lim); z1 = Math.min(z1, lim);
     for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) for (let z = Math.ceil(z0 / step) * step; z <= z1; z += step) if (inPoly(x, z, ring)) out.push([x, z, val]);
   };
   (raw.water || []).forEach(w => grid(w.outer, 14, M.waterPts, 1));
+  // 바다 표본은 대지 둘레(해안 띠)까지만 있으면 된다
+  (raw.water || []).filter(w => w.sea).forEach(w => grid(w.outer, 10, M.seaPts, 1, reach + SEA_GAP));
   (raw.green || []).forEach(g => grid(g.outer, 18, M.greenPts, g.kind === 'park' || g.kind === 'golf' ? 6 : g.kind === 'forest' ? 3 : 1.2));
   (raw.buildings || []).forEach(b => {
     const c = centroid(b.ring); if (!near(c)) return;

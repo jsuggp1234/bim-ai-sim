@@ -1984,3 +1984,6 @@ body[data-page="method"] .guide { display: none; }
 .md .md-key summary { cursor: pointer; font-size: var(--t-xs, 11px); color: var(--muted); }
 .md .md-key[open] { display: grid; gap: 6px; }
 .md .md-note { margin: 0; font-size: var(--t-xs, 12px); color: var(--ink); line-height: 1.5; }
+
+/* 3D 그래픽 컨텍스트가 끊겼을 때 안내 (look.js guardContext) */
+.gl-lost { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(360px, calc(100% - 32px)); padding: 12px 14px; border-radius: 8px; background: var(--ink, #111); color: var(--paper, #fff); font: 13px/1.55 var(--f-body, system-ui); text-align: center; pointer-events: none; }

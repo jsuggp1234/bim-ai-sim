@@ -41,6 +41,36 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// 기기 등급: 휴대폰·태블릿(아이패드 포함)·메모리가 적은 기기는 가볍게 그린다.
+// 아이패드는 화면이 넓어(1180px) 폭만 보면 PC로 잘못 알고, 그림자 4096 · 해상도 2배 · 오클루전을 모두 켜다 그래픽 메모리가 넘쳐 3D가 하얗게 사라졌다.
+// 3D가 한 번 끊긴(컨텍스트 유실) 기기는 이 브라우저 세션 동안 가볍게 둔다.
+const LITE_KEY = 'bim-gl-lite';
+export function deviceTier() {
+  const nav = typeof navigator !== 'undefined' ? navigator : {};
+  const W = typeof window !== 'undefined' ? window : {};
+  const touch = (nav.maxTouchPoints || 0) > 1 && !!(W.matchMedia && W.matchMedia('(pointer: coarse)').matches);
+  const iOS = /iPad|iPhone|iPod/.test(nav.userAgent || '') || (/Macintosh/.test(nav.userAgent || '') && (nav.maxTouchPoints || 0) > 1);
+  const lowMem = !!(nav.deviceMemory && nav.deviceMemory <= 4);
+  let lost = false; try { lost = sessionStorage.getItem(LITE_KEY) === '1'; } catch (e) { /* 저장소 없음 */ }
+  const narrow = (W.innerWidth || 1200) < 700;
+  return { lite: narrow || touch || iOS || lowMem || lost, mobile: touch || iOS, lost, dprMax: lost ? 1 : (touch || iOS) ? 1.5 : narrow ? 1.5 : 2, shadow: lost ? 1024 : (narrow || touch || iOS || lowMem) ? 2048 : 4096 };
+}
+// 그래픽 컨텍스트가 끊겼다 돌아오는 것을 다룬다: 끊기면 안내를 띄우고 그리기를 멈추고, 돌아오면 다시 그린다.
+// three.js가 돌아온 컨텍스트에 형상·재질을 다시 올린다. 다음에 여는 3D는 가볍게(deviceTier.lost)
+export function guardContext(canvas, host, { onLost, onRestored } = {}) {
+  let note = null;
+  const lost = (e) => {
+    e.preventDefault();
+    try { sessionStorage.setItem(LITE_KEY, '1'); } catch (err) { /* 저장소 없음 */ }
+    if (host && !note) { note = document.createElement('div'); note.className = 'gl-lost'; note.setAttribute('role', 'status'); note.textContent = '3D 화면을 다시 불러오는 중입니다 (그래픽 메모리 부족). 잠시 뒤에도 비어 있으면 화면을 새로 고쳐 주세요.'; host.appendChild(note); }
+    if (onLost) onLost();
+  };
+  const back = () => { if (note) { note.remove(); note = null; } if (onRestored) onRestored(); };
+  canvas.addEventListener('webglcontextlost', lost, false);
+  canvas.addEventListener('webglcontextrestored', back, false);
+  return () => { canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); if (note) note.remove(); };
+}
+
 export function softwareGL(renderer) {
   try {
     const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');

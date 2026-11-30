@@ -6,6 +6,7 @@ import { mapFacts } from '../sim/sitefit.js';
 import { mapCardHTML, ctxBadge } from '../ui/mapcard.js';
 import { fitFromMap, saveFacts, fitKey } from '../store.js';
 import { createViewer } from '../sim/viewer.js';
+import { parcelHTML, bindParcel } from '../ui/parcel.js';
 import { store } from '../store.js';
 import { pipeline, fmt, won, onThemeChange, tip } from '../pipeline.js';
 import { head, sub, dot, escH } from '../ui/sys.js';
@@ -40,6 +41,7 @@ export function mount(root) {
     <aside class="float f-l" id="x-fl" aria-label="배치 변수">
       <div class="f-head"><span class="label-sm">배치 변수</span><button type="button" data-fold="x-fl" aria-expanded="true" aria-label="변수 패널 접기">−</button></div>
       <div class="f-body m-ctl">${GEST ? `<div class="grp gx" id="x-gx"><div class="sec-h" style="margin-bottom:6px"><span class="label-sm">형태 제스처 · Form</span></div><div id="x-gxb"></div></div>` : ''}<div class="grp"><div class="sec-h" style="margin-bottom:8px"><span class="label-sm">${u.code} · ${u.name}</span><button class="chipbtn" id="x-reset" type="button">기본값</button></div><div id="x-ctl"></div></div>
+        <div class="grp">${parcelHTML('x', S0.site)}</div>
         <div class="grp"><span class="label-sm">맥락 지도</span><div class="map-state" id="x-map" role="status"></div></div></div>
     </aside>
     <aside class="float f-r side" id="x-fr" aria-label="배치 결과">
@@ -137,6 +139,10 @@ export function mount(root) {
       <b>${escH(b.formName || KIND_NAME[b.kind])}${b.gestureName ? ` · ${escH(b.gestureName)}` : ''}</b><span class="note">${b.storeys}${b.shape === 'cyl' ? '단' : '층'} · ${fmt(b.height, 1)}m · 연면적 ${fmt(b.gfa)}㎡</span>
       ${f ? `<span class="note">${f.lv > 0 ? f.lv + (b.shape === 'cyl' ? '단' : '층') : 'B' + -f.lv}: ${floorUseName(f.use) || f.use} · ${fmt(f.area)}㎡ · 층고 ${fmt(f.h, 1)}m</span>` : ''}`;
   }
+
+  // 지번 → 실제 필지 (V-World): 택지를 그 필지로 바꾸고 화면을 다시 만든다
+  bindParcel(root, 'x', { alive: () => alive, base: () => ({ area: site.area, units: site.units, maxFloors: site.maxFloors, zoning: site.zoning, fabric: site.fabric }),
+    onSite: (sel) => { store.set({ site: sel }); window.dispatchEvent(new HashChangeEvent('hashchange')); } });
 
   // ---------- 맥락 지도 ----------
   // 지도가 오면 대지를 도로망에 맞추고(택지마다 한 번), 대지 둘레를 실제 지도에서 잰다 (공법 단계의 인접 조건이 이 값을 쓴다)

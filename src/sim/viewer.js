@@ -8,7 +8,7 @@ import { buildContext } from './scene/context3d.js';
 import { createBim } from './scene/bim3d.js';
 import { FACADE_U } from './scene/facade.js';
 import { readPalette, isDark } from './scene/palette.js';
-import { createLook } from './scene/look.js';
+import { createLook, deviceTier, guardContext } from './scene/look.js';
 import { fallbackFor, analysisBoxes } from './ctxload.js';
 import { OSM_ATTRIB } from './osm.js';
 import { tickWater } from './scene/water.js';
@@ -23,10 +23,12 @@ export function createViewer(stage, { onPick, onView, hero = false, lite = false
   canvas.setAttribute('aria-label', '사업지 3D 모델. 드래그로 회전, 오른쪽 드래그로 이동, 휠로 확대, 건물을 누르면 정보 표시');
   stage.prepend(canvas);
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true }); }
+  const TIER = deviceTier();
+  // preserveDrawingBuffer는 쓰지 않는다 (태블릿에서 화면 버퍼를 하나 더 잡아 메모리가 넘친다). 그림으로 저장할 때는 그리자마자 읽는다
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !TIER.lost, preserveDrawingBuffer: false, stencil: true, powerPreference: TIER.mobile ? 'default' : 'high-performance' }); }
   catch (e) { canvas.remove(); return null; }
-  const LITE = lite || hero || window.innerWidth < 700;
-  renderer.setPixelRatio(Math.min(LITE ? 1.5 : 2, window.devicePixelRatio || 1));
+  const LITE = lite || hero || TIER.lite;
+  renderer.setPixelRatio(Math.min(LITE ? Math.min(1.5, TIER.dprMax) : TIER.dprMax, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -47,7 +49,7 @@ export function createViewer(stage, { onPick, onView, hero = false, lite = false
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd8d8d2, 0); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff4e6, SUN_I);
   sun.castShadow = true;
-  const ms = Math.min(LITE ? 2048 : 4096, renderer.capabilities.maxTextureSize || 2048);
+  const ms = Math.min(LITE ? Math.min(2048, TIER.shadow) : TIER.shadow, renderer.capabilities.maxTextureSize || 2048);
   sun.shadow.mapSize.set(ms, ms);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.8;
   scene.add(sun); scene.add(sun.target);
@@ -345,7 +347,8 @@ export function createViewer(stage, { onPick, onView, hero = false, lite = false
   }
 
   // ---------- 그리기 ----------
-  let dirty = true, alive = true;
+  let dirty = true, alive = true, glLost = false;
+  const unguard = guardContext(canvas, stage, { onLost: () => { glLost = true; }, onRestored: () => { glLost = false; dirty = true; } });
   controls.addEventListener('change', () => { dirty = true; });
   const ro = new ResizeObserver(() => { dirty = true; }); ro.observe(stage);
   function draw() {
@@ -373,7 +376,7 @@ export function createViewer(stage, { onPick, onView, hero = false, lite = false
   function frame() {
     if (!alive) return;
     const moved = controls.update();
-    if (dirty || moved || controls.autoRotate) { dirty = false; draw(); }
+    if (!glLost && (dirty || moved || controls.autoRotate)) { dirty = false; draw(); }
     requestAnimationFrame(frame);
   }
   // 다른 시점·공정 상태를 그림 한 장으로 (화면의 시점과 상태는 그대로 돌려놓는다)
@@ -420,7 +423,7 @@ export function createViewer(stage, { onPick, onView, hero = false, lite = false
   requestAnimationFrame(frame);
 
   function dispose() {
-    alive = false; ro.disconnect(); controls.dispose(); clearTimeout(skyT);
+    alive = false; unguard(); ro.disconnect(); controls.dispose(); clearTimeout(skyT);
     look.dispose();
     if (ctx3d) ctx3d.dispose();
     stale.forEach(o => o.dispose()); stale.length = 0;
@@ -432,7 +435,7 @@ export function createViewer(stage, { onPick, onView, hero = false, lite = false
   return {
     setPlan, setContext, setModel, paint, setSun, setView, focusBlock, focusBuilding, select, applyTheme, setProgress, setBuild, setXray, dispose,
     setAutoRotate: (v) => { controls.autoRotate = !!v; dirty = true; },
-    snapshot: () => canvas.toDataURL('image/png'), capture,
+    snapshot: () => { draw(); return canvas.toDataURL('image/png'); }, capture,
     get view() { return viewKind; }, get context() { return ctx; }, get plan() { return plan; },
     get stats() { return ctx3d ? ctx3d.stats : null; },
     viewOk: (k) => !VIEWS[k] || !VIEWS[k].ok || VIEWS[k].ok(),
