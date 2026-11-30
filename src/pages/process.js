@@ -6,7 +6,7 @@ import { store } from '../store.js';
 import { pipeline, fmt, won, tip, download, csv, onThemeChange, setOptState } from '../pipeline.js';
 import { CLASH_TYPES, optimize, describeMoves } from '../sim/clash.js';
 import { head, sub, dot, escH } from '../ui/sys.js';
-import { scheduleBenchHTML, bindBenchTips } from '../ui/benchcard.js';
+import { scheduleBenchHTML, bindBenchTips, confHTML } from '../ui/benchcard.js';
 
 export const title = '05 4D·간섭';
 
@@ -241,7 +241,7 @@ export function mount(root) {
   }
 
   // ---------- 실제 현장 대비 ----------
-  function renderBench() { $('p-bench').innerHTML = scheduleBenchHTML(R); }
+  function renderBench() { $('p-bench').innerHTML = confHTML(R, 'time') + scheduleBenchHTML(R); }
 
   // ---------- 변수 ----------
   const params = () => ({ ...P4_DEFAULTS, ...(store.get().proc || {}) });

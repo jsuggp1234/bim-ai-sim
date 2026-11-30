@@ -8,7 +8,7 @@ import { FLOOR_USES } from '../sim/uses.js';
 import { programFor } from '../sim/siting.js';
 import { siteById } from '../sim/kr-sites.js';
 import { head, escH } from '../ui/sys.js';
-import { costBenchHTML } from '../ui/benchcard.js';
+import { costBenchHTML, confHTML } from '../ui/benchcard.js';
 
 export const title = '06 5D 예산';
 
@@ -215,7 +215,7 @@ export function mount(root) {
     }).join('');
     $('b-cmp-note').textContent = `1단계는 연면적 × 평당 단가(${fmt(s1.unit)}만원) × 30층 초과 할증의 한 줄 추정입니다. 5단계는 층별 물량과 공종 단가로 쌓아 올리고 공정 시점까지 물가상승을 더했습니다. 전체 사업(업무·랜드마크 포함)은 ${won(E.total)}입니다.`;
     }
-    $('b-bench').innerHTML = costBenchHTML(R);
+    $('b-bench').innerHTML = confHTML(R, 'cost') + costBenchHTML(R);
     const uses = USES.map(([k, nm, col]) => [nm, E.byUse[k] + (k === 'retail' ? (E.byUse.lobby || 0) : 0) || 0, col]).filter(x => x[1] > 0);
     const ut = uses.reduce((a, x) => a + x[1], 0);
     $('b-use-bar').innerHTML = uses.map(([nm, v, col]) => `<i style="width:${(v / ut * 100).toFixed(2)}%;background:var(${col})" title="${nm} ${won(v)}"></i>`).join('');

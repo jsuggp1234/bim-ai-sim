@@ -185,3 +185,22 @@ export const GFA_PER_UNIT = [
 ];
 // 시뮬레이션 원가에서 도급액에 해당하는 범위: 직접비 + 가설·공통 + 일반관리비·이윤 (설계·감리·예비비 제외)
 export const contractOf = (E) => E.direct + E.temp + E.over;
+
+// ---------- 검증용 현장 (보정에 쓰지 않음) ----------
+// 2026-11-30 산군 현장DB 상세에서 대지면적·층수·기준층 면적을 읽어 모델에 넣고, 공기를 실제와 견준 현장이다.
+// 이 현장들을 보고 모델 계수를 바꾸지 않았다. 물류센터 생성기의 용적률 무시 버그(바닥을 획지 가득 채움)만 고쳤다.
+// in: 모델 입력(대지·용적률·층수·지하·기준층 판), which: 견줄 공정 (base 전통 공법, rec 추천 공법 — 실제가 PC·철골인 물류센터)
+// sim: 이 커밋 시점 모델 공기(개월). tests/bench.test.js가 모델이 바뀌면 이 값을 다시 적게 만든다.
+const H = (g, name, area, start, end, gfa, input, which, sim, note) => ({ g, name, area, start, end, gfa, in: input, which, sim, note, months: (Date.parse(end) - Date.parse(start)) / 86400000 / 30.44 });
+export const HOLDOUT_SRC = { name: '산군 현장DB 현장 상세', date: '2026-11-30' };
+export const HOLDOUT = [
+  H('office', '여의도 오피스텔', 2532, '2023-09-27', '2026-10-15', 31197, { far: 698, maxFloors: 12, basement: 7, podium: 0, plate: 1500 }, 'base', 31.1, '지하 7층 · 지상 12층 · RC'),
+  H('office', '서울출입국 외국인청', 9035, '2024-01-31', '2026-09-22', 17633, { far: 152, maxFloors: 7, basement: 1, podium: 0, plate: 2100 }, 'base', 23.0, '지하 1층 · 지상 7층 · RC · 공공'),
+  H('office', '울산상공회의소 회관', 6936, '2024-12-17', '2026-09-18', 16389, { far: 132, maxFloors: 4, basement: 2, podium: 0, plate: 2100 }, 'base', 23.6, '지하 2층 · 지상 4층 · RC'),
+  H('office', '성수동2가 279 업무시설', 3333, '2023-11-09', '2026-07-01', 36242, { far: 560, maxFloors: 11, basement: 7, podium: 0, plate: 1765 }, 'base', 33.1, '지하 7층 · 지상 11층 · RC'),
+  H('office', '리마크빌 종로', 3317, '2023-02-28', '2026-06-16', 36728, { far: 780, maxFloors: 20, basement: 4, podium: 0, plate: 1250 }, 'base', 30.7, '지하 4층 · 지상 20층 · RC'),
+  H('logistics', '이천 호법 안평리 물류창고', 29990, '2025-05-19', '2026-10-29', 44154, { far: 95, levels: 4, basement: 1 }, 'rec', 18.1, '지하 1층 · 지상 4층 · PC'),
+  H('logistics', '화성 덕우리 물류창고', 29678, '2025-01-24', '2026-07-20', 49126, { far: 100, levels: 4, basement: 1 }, 'rec', 18.2, '지하 1층 · 지상 4층 · PC'),
+  H('logistics', '여주 물류창고', 26889, '2024-09-25', '2026-06-30', 49665, { far: 88, levels: 4, basement: 2 }, 'rec', 18.4, '지하 2층 · 지상 4층 · SRC'),
+  H('logistics', '쿠팡 제천 FC', 100790, '2025-02-10', '2026-04-22', 54852, { far: 54, levels: 2, basement: 0 }, 'rec', 17.1, '지상 2층 · 철골'),
+];

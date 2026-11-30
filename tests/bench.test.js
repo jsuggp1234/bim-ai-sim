@@ -69,7 +69,7 @@ test('다른 용도: 실제 현장과 같은 대지·층수 조건에서 공기�
     ['dc', C('삼송', 37.65, 126.89, 20455), { far: 268, maxFloors: 5, basement: 2 }, '삼송 IDC', 'base'],
     ['hospital', C('울산', 35.6, 129.2, 32393), { far: 94, maxFloors: 8, basement: 3, podium: 3 }, '근로복지공단 울산병원', 'base'],
     // 물류센터는 실제도 PC 구조라 추천 공법(PC)과 견준다
-    ['logistics', C('당목', 36.98, 127.42, 71683), { far: 125, levels: 4, basement: 1 }, '켄달스퀘어 당목 물류센터', 'rec'],
+    ['logistics', C('당목', 36.98, 127.42, 71683), { far: 125, levels: 4, basement: 3 }, '켄달스퀘어 당목 물류센터', 'rec'],
   ];
   for (const [use, site, mx, name, which] of cases) {
     const x = run(use, site, mx), real = REAL_SITES.find(r => r.name === name);

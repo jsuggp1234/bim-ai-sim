@@ -289,7 +289,10 @@ function dcLot(blk, L, p) {
 // 물류센터: 다층 창고 + 램프동 + 사무동
 function logisticsLot(blk, L, gfaLot, p) {
   const F = clamp(p.levels, 1, 7);
-  const r = fr(L, 0.03, 0.84, 0.08, 0.8), ramp = fr(L, 0.86, 0.98, 0.08, 0.8), off = fr(L, 0.03, 0.32, 0.84, 0.98);
+  // 용적률을 지킨다: 창고 바닥 × 층수가 목표 연면적(획지 × 용적률)을 넘지 않게 창고 깊이를 줄인다 (예전에는 용적률과 상관없이 획지를 채워 연면적이 실제의 1.5~2배였다)
+  const full = area(fr(L, 0.03, 0.84, 0.08, 0.8)) * (F + (F - 1) * 0.08) + area(fr(L, 0.03, 0.32, 0.84, 0.98)) * 4;
+  const k = clamp(gfaLot / Math.max(1, full), 0.25, 1), y1 = 0.08 + 0.72 * k;
+  const r = fr(L, 0.03, 0.84, 0.08, y1), ramp = fr(L, 0.86, 0.98, 0.08, y1), off = fr(L, 0.03, 0.32, 0.84, 0.98);
   return [
     B(blk, 'whs', r, stack([{ use: 'whs', h: 11 }, { use: 'whs', h: 10, n: F - 1 }], area(r)), { tag: 'W', span: 11, coreDims: [0, 0] }),
     B(blk, 'ramp', ramp, stack([{ use: 'ramp', h: 11 }, { use: 'ramp', h: 10, n: F - 1 }], area(ramp) * 0.7), { tag: 'R', span: 12, coreDims: [0, 0] }),
@@ -361,7 +364,7 @@ function basementOf(blk, L, bldgs, p, u, gen) {
   // 산업·플랜트: 주 건물 바닥 아래만 얕게 (피트·공동구), 수처리: 획지 대부분을 깊게
   let rect = { u0: L.u0 + 2, u1: L.u1 - 2, v0: L.v0 + 2, v1: L.v1 - 2 };
   const main = bldgs.filter(b => b.shape === 'box' && ['fab', 'prod', 'gmp', 'dhall', 'whs', 'furnace', 'turbine'].includes(b.kind)).sort((a, b) => b.plate - a.plate)[0];
-  if (main && u.gen !== 'logistics') rect = { ...main.rect };
+  if (main) rect = { ...main.rect };
   const foot = (rect.u1 - rect.u0) * (rect.v1 - rect.v0) * (u.id === 'water' ? 0.92 : 0.9);
   let spaces = 0;
   bldgs.forEach(b => b.floors.forEach(f => { if (f.lv > 0) spaces += f.area / (u.id === 'hotel' ? 260 : u.id === 'retail' ? 120 : u.id === 'hospital' ? 140 : ['office', 'lab'].includes(u.id) ? 200 : 600); }));

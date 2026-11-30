@@ -10,6 +10,7 @@ import { detect } from './sim/clash.js';
 import { register, monteCarlo, exposure, exposureTimeline } from './sim/risk.js';
 import { store, currentSite, factsFor, paramsForSite } from './store.js';
 import { condFromFacts } from './sim/sitefit.js';
+import { confidence } from './sim/confidence.js';
 
 // 용도·택지마다 따로 저장하는 설정의 열쇠
 export const projKey = (s = store.get()) => `${s.use || 'housing'}@${currentSite(s).id}`;
@@ -86,6 +87,11 @@ export function pipeline(over = {}) {
         m.risk = { ctx, reg, mc: monteCarlo(reg, m.S, m.E, m.M.fx), mc0: monteCarlo(reg, m.S, m.E, m.M.fx, { mode: 'raw' }), tl: exposureTimeline(reg, m.S) };
       }
       return m.risk;
+    },
+    // 숫자의 근거: 공기·공사비 범위(P10~P90, 모델 오차 포함)·근거 현장 수·신뢰도 등급
+    conf() {
+      if (!m.conf || m.conf.r !== m.risk) { const r = this.risk(); m.conf = { r, v: confidence(this) }; }
+      return m.conf.v;
     },
   };
 }

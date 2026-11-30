@@ -1,6 +1,7 @@
 // 실제 현장 대비 카드: 4D 화면(공기)과 5D 화면(원가)에서 쓴다. 자료는 sim/bench.js (산군 현장DB·입찰DB)
 import { benchFor, planSpan, verdict, BENCH_SRC, PUBLIC_REF, LH_AWARDS, COST_REF, GFA_PER_UNIT, contractOf } from '../sim/bench.js';
 import { isHousingGen } from '../sim/uses.js';
+import { basisText, GRADE_TEXT } from '../sim/confidence.js';
 
 const n1 = (v) => v.toFixed(1);
 const num = (v, d = 0) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -116,4 +117,23 @@ export function bindBenchTips(el, tip) {
   el.addEventListener('pointerleave', () => tip(null));
   el.addEventListener('focusin', (e) => { const t = e.target.closest('[data-tip]'); if (t) { const r = t.getBoundingClientRect(); tip(t.dataset.tip, r.left + r.width / 2, r.bottom); } });
   el.addEventListener('focusout', () => tip(null));
+}
+
+// 숫자의 근거 띠: 범위(P10~P90) · 근거 · 신뢰도 등급. kind: 'time' | 'cost'
+export function confHTML(R, kind) {
+  const C = R.conf(), t = C.time, c = C.cost, eok = (v) => (v >= 1e8 ? `${num(v / 1e8, 2)}조` : `${num(v / 1e4, 0)}억`);
+  const g = kind === 'cost' ? c.grade : t.grade;
+  const range = kind === 'cost'
+    ? `<span class="v">${eok(c.p10)} ~ ${eok(c.p90)}</span><span class="s">가운데값 ${eok(c.p50)} · 점추정 ${eok(c.point)}</span>`
+    : `<span class="v">${n1(t.p10)}~${n1(t.p90)}<small>개월</small></span><span class="s">가운데값 ${n1(t.p50)} · 점추정 ${n1(t.point)} · 점추정 안에 끝날 확률 ${Math.round(t.pOnTime * 100)}%</span>`;
+  const why = kind === 'cost'
+    ? (c.grade === 'B' ? 'LH 아파트 낙찰 단가로 맞춘 단가 · 범위는 AACE 개산 등급 Class 4 폭을 가정' : '실제 공사비로 맞추지 못한 용도 · 범위는 AACE 개산 등급 Class 5 폭을 가정')
+    : basisText(C);
+  const hold = kind === 'time' && C.holdout ? `<details class="cf-more"><summary>검증용 현장 ${C.holdout.n}곳 (보정에 쓰지 않음)</summary><div class="tw"><table class="bn-tbl"><thead><tr><th class="l">현장</th><th>실제 (개월)</th><th>모델 (개월)</th><th>오차</th></tr></thead><tbody>${C.holdout.list.map(h => `<tr><td class="l">${esc(h.name)}<small>${esc(h.note)} · 대지 ${num(h.area)}㎡ · ${h.which === 'base' ? '전통 공법' : '추천 공법'}과 견줌</small></td><td>${n1(h.months)}</td><td>${n1(h.sim)}</td><td><b>${sgn((h.sim / h.months - 1) * 100, 0)}%</b></td></tr>`).join('')}</tbody></table></div><p class="note">${esc(C.src.holdout.name)} (${ymd(C.src.holdout.date)} 조회). 대지면적·층수·기준층 면적만 넣고 계수는 바꾸지 않았습니다.</p></details>` : '';
+  return `<div class="cf" data-grade="${g}">
+    <div class="cf-g" aria-label="신뢰도 ${g}등급"><b>${g}</b><span>신뢰도</span></div>
+    <div class="cf-r"><span class="k">${kind === 'cost' ? '총공사비 범위 (P10~P90)' : '사업 전체 공기 범위 (첫 착공 → 마지막 준공, P10~P90)'}</span>${range}</div>
+    <p class="cf-w"><b>${esc(GRADE_TEXT[g])}.</b> 근거: ${esc(why)}. 범위에는 위험 사건 몬테카를로와, 실제 현장과 견준 모델 오차가 함께 들어 있습니다.</p>
+    ${hold}
+  </div>`;
 }
