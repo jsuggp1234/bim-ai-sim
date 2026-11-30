@@ -86,6 +86,53 @@ export function plan3d(sc) {
   return { bw, bd, pd, Z, xl, xr, colX, colZ, colsX, colsZ, cz, pod, fp, fh, rot, twist, ok };
 }
 
+// ---------- 골조 연속성 (순수 계산, 시험 가능) ----------
+// 층 판이 층마다 달라지는 형태(테이퍼·기울기·캔틸레버·엇갈림·포디움 위 타워·트위스트)에서도
+//  1) 위층 기둥은 반드시 아래층 기둥 머리나 전이보 위에 선다 (공중에 뜬 기둥 없음)
+//  2) 층 판(슬래브)은 그 위층 판까지 덮는다 (내민 위층이 허공에 뜨지 않음)
+//  3) 위층이 아래층 밖으로 내밀면 전이보와 사재(가새)로 내민 부분을 받친다
+// 점은 모두 월드 좌표(트위스트 회전 적용 후). 기둥 = 아래점 a → 윗점 b
+export function structPlan(sc, D) {
+  const F = sc.floors, NF = F.length, { fp, rot, colsX, colsZ, pod } = D;
+  const isPod = F.map(f => pod > 0 && f.e1 <= pod + 0.1);
+  const R = (k, x, z) => { const a = rot[k] || 0; if (!a) return [x, z]; const q = fp[k], cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, dx = x - cx, dz = z - cz, c = Math.cos(a), s = Math.sin(a); return [cx + dx * c + dz * s, cz - dx * s + dz * c]; };
+  const grid = (i) => { const o = []; colsX[i].forEach(x => colsZ[i].forEach(z => o.push([x, z]))); return o; };
+  const cols = [], trans = F.map(() => []), kind = [], slabs = [];
+  for (let i = 0; i < NF; i++) {
+    const f = F[i], g = grid(i), top = g.map(([x, z]) => R(i, x, z)), y0 = f.e0 + 0.18, y1 = f.e1 - 0.32;
+    let bot = top, k = 'v';
+    if (i > 0) {
+      const gp = grid(i - 1), same = gp.length === g.length && isPod[i] === isPod[i - 1];
+      const prev = same ? gp.map(([x, z]) => R(i - 1, x, z)) : null;
+      const sh = prev ? Math.max(...top.map((p, j) => Math.hypot(p[0] - prev[j][0], p[1] - prev[j][1]))) : Infinity;
+      if (sh < 0.05) bot = prev;
+      else if (sh <= 0.6 * (f.e1 - f.e0)) { bot = prev; k = 'slope'; }
+      else {
+        k = 'transfer';
+        // 전이보: 아래층(i-1) 천장 속, 이 층 기둥 줄을 따라 이 층 판 전체를 가로지른다
+        // 트위스트면 이 층 각도로 돌린 줄을 따른다 (보 = 두 점 사이 막대, 폭 0.9 × 춤 1.28)
+        const q = fp[i], yb0 = f.e0 - 1.6, ym = f.e0 - 0.96;
+        const beam = (x0, z0, x1, z1) => { const a = R(i, x0, z0), b = R(i, x1, z1); trans[i - 1].push({ beam: { a: [a[0], ym, a[1]], b: [b[0], ym, b[1]], w: 0.9, d: 1.28 } }); };
+        colsX[i].forEach(x => beam(x, q.z0, x, q.z1));
+        colsZ[i].forEach(z => beam(q.x0, z, q.x1, z));
+        // 내민 쪽 사재: 아래층 판 끝(여러 층 아래에서)부터 내민 끝 전이보까지
+        const p = fp[i - 1], m = 1.2, low = (x, z) => { let j = i - 1; while (j > 0 && j > i - 4 && fp[j - 1].x0 - 0.1 <= x && x <= fp[j - 1].x1 + 0.1 && fp[j - 1].z0 - 0.1 <= z && z <= fp[j - 1].z1 + 0.1) j--; return F[j].e0 + 0.3; };
+        const brace = (ax, az, bx, bz) => { const a = R(i - 1, ax, az), b = R(i, bx, bz); trans[i - 1].push({ seg: { a: [a[0], low(ax, az), a[1]], b: [b[0], yb0, b[1]] } }); };
+        if (q.x1 > p.x1 + m) colsZ[i].forEach(z => { if (z >= p.z0 && z <= p.z1) brace(p.x1, z, q.x1, z); });
+        if (q.x0 < p.x0 - m) colsZ[i].forEach(z => { if (z >= p.z0 && z <= p.z1) brace(p.x0, z, q.x0, z); });
+        if (q.z1 > p.z1 + m) colsX[i].forEach(x => { if (x >= p.x0 && x <= p.x1) brace(x, p.z1, x, q.z1); });
+        if (q.z0 < p.z0 - m) colsX[i].forEach(x => { if (x >= p.x0 && x <= p.x1) brace(x, p.z0, x, q.z0); });
+      }
+    }
+    kind.push(k);
+    cols.push(top.map((t, j) => ({ a: [bot[j][0], y0, bot[j][1]], b: [t[0], y1, t[1]] })));
+    // 슬래브 i = i층 천장 = i+1층 바닥: 위층 판까지 덮는다 (트위스트는 판마다 크기가 같아 그대로)
+    const q = fp[i], u = i + 1 < NF && !D.twist ? fp[i + 1] : q;
+    slabs.push({ x0: Math.min(q.x0, u.x0), x1: Math.max(q.x1, u.x1), z0: Math.min(q.z0, u.z0), z1: Math.max(q.z1, u.z1) });
+  }
+  return { cols, trans, kind, slabs };
+}
+
 // ---------- 색 ----------
 const COL = {
   fill: 0x9c8462, sand: 0xc9a86a, clay: 0x8f6e4e, soil: 0xa88a5e, wr: 0x7a7f8a, rock: 0x4c4f57,
@@ -117,7 +164,7 @@ export function createSim3D(host, opts = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const wrap = document.createElement('div'); wrap.className = 's3';
   wrap.innerHTML = `<div class="s3-hud"><span class="s3-c"></span><b class="s3-t"></b></div><div class="s3-hud r"><span class="s3-d"></span><b class="s3-day"></b></div><div class="s3-now" hidden></div><div class="s3-ff" hidden></div>
-    <div class="s3-lbs"></div><div class="s3-mks"></div><div class="s3-help" hidden>드래그 회전 · 휠/두 손가락 확대 · 우클릭 이동 · 사람을 누르면 이야기를 들어요</div><div class="s3-attr" hidden></div><div class="s3-rail" role="toolbar" aria-label="3D 보기"><button type="button" data-v3="all" aria-pressed="true" title="전체 보기" aria-label="전체 보기">${icon('whole')}</button><button type="button" data-v3="focus" aria-pressed="false" title="작업 부위" aria-label="작업 부위">${icon('focus')}</button><button type="button" data-v3="life" aria-pressed="false" title="현장 사람들" aria-label="현장 사람들">${icon('people')}</button><i class="s3-rail-sep" aria-hidden="true"></i><button type="button" data-ui3="lb" aria-pressed="false" title="이름표" aria-label="장비·사람 이름표">${icon('tag')}</button><button type="button" data-ui3="now" aria-pressed="false" title="지금 작업" aria-label="지금 작업 정보">${icon('hard')}</button><button type="button" data-ui3="help" aria-pressed="false" title="조작법" aria-label="조작법">${icon('help')}</button></div>
+    <div class="s3-lbs"></div><div class="s3-mks"></div><div class="s3-help" hidden>드래그 회전 · 휠/두 손가락 확대 · 우클릭 이동 · 사람을 누르면 이야기를 들어요</div><div class="s3-attr" hidden></div><div class="s3-pick" hidden role="dialog" aria-label="동 고르기"></div><div class="s3-rail" role="toolbar" aria-label="3D 보기"><button type="button" data-v3="site" aria-pressed="false" title="단지 전체 (모든 동이 공정표대로 올라갑니다)" aria-label="단지 전체 보기">${icon('complex')}</button><button type="button" data-v3="all" aria-pressed="true" title="이 동 전체 보기" aria-label="이 동 전체 보기">${icon('whole')}</button><button type="button" data-v3="focus" aria-pressed="false" title="작업 부위" aria-label="작업 부위">${icon('focus')}</button><button type="button" data-v3="life" aria-pressed="false" title="현장 사람들" aria-label="현장 사람들">${icon('people')}</button><button type="button" data-pick aria-pressed="false" title="동 고르기" aria-label="시뮬레이션할 동 고르기">${icon('bldg')}</button><i class="s3-rail-sep" aria-hidden="true"></i><button type="button" data-ui3="cut" aria-pressed="false" title="단면 보기 (앞쪽 땅·건물 반을 비워 속을 봅니다)" aria-label="단면 보기">${icon('cut')}</button><button type="button" data-ui3="lb" aria-pressed="false" title="이름표" aria-label="장비·사람 이름표">${icon('tag')}</button><button type="button" data-ui3="now" aria-pressed="false" title="지금 작업" aria-label="지금 작업 정보">${icon('hard')}</button><button type="button" data-ui3="help" aria-pressed="false" title="조작법" aria-label="조작법">${icon('help')}</button></div>
     <div class="s3-talk" role="dialog" aria-label="현장 사람과 대화" hidden><div class="s3-tk-h"><i class="s3-tk-av" aria-hidden="true"></i><div class="s3-tk-who"><b class="s3-tk-n"></b><span class="s3-tk-m"></span></div><button type="button" class="s3-tk-x" aria-label="대화 닫기">×</button></div><p class="s3-tk-l" aria-live="polite"></p><div class="s3-tk-f"><span class="s3-tk-i"></span><button type="button" class="s3-tk-p">‹ 이전</button><button type="button" class="s3-tk-nx">다음 ›</button></div></div>`;
   wrap.prepend(renderer.domElement);
   host.appendChild(wrap);
@@ -218,7 +265,7 @@ export function createSim3D(host, opts = {}) {
   ctl.addEventListener('start', () => { userMoved = true; });
   // 시점: 전체 보기(기본, 현장·건물 전체를 고정 시점으로) · 작업 부위(작업 전선을 따라감) · 현장 사람들(현장사무소·휴게실·TBM 마당). 다시 누르면 시점을 되돌린다
   // 화면 위 글은 기본으로 숨기고 아이콘으로 켠다 (이름표 · 지금 작업 · 조작법)
-  const ui3 = { lb: false, now: false, help: false };
+  const ui3 = { lb: false, now: false, help: false, cut: false };
   try { Object.assign(ui3, JSON.parse(localStorage.getItem('bim.s3ui') || '{}')); } catch { /* 저장소 없음 */ }
   ui3.help = false;
   const paintUi3 = () => {
@@ -227,13 +274,25 @@ export function createSim3D(host, opts = {}) {
   };
   wrap.querySelectorAll('[data-ui3]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.ui3; ui3[k] = !ui3[k]; paintUi3();
-    try { localStorage.setItem('bim.s3ui', JSON.stringify({ lb: ui3.lb, now: ui3.now })); } catch { /* 저장소 없음 */ }
+    try { localStorage.setItem('bim.s3ui', JSON.stringify({ lb: ui3.lb, now: ui3.now, cut: ui3.cut })); if (k === 'cut') lastWp = null; } catch { /* 저장소 없음 */ }
   }));
   paintUi3();
   let viewMode = 'all';
-  try { const v = localStorage.getItem('bim.sim3dView'); if (v === 'focus' || v === 'life') viewMode = v; } catch { /* 저장소 없음 */ }
+  try { const v = localStorage.getItem('bim.sim3dView'); if (v === 'focus' || v === 'life' || v === 'site') viewMode = v; } catch { /* 저장소 없음 */ }
   const paintVw = () => wrap.querySelectorAll('[data-v3]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v3 === viewMode)));
   paintVw();
+  // 동 고르기: 단지의 동 목록 (용도·층수). 고르면 그 동으로 장면을 다시 짓는다
+  const KIND = { apt: '아파트', office: '업무', podium: '포디움', whs: '물류창고', admin: '관리동', fab: 'FAB', cub: '유틸리티', elec: '변전', wwt: '폐수처리', ward: '병동', clinic: '외래', dhall: '데이터홀', gen: '발전기', hotel: '호텔', retail: '판매', landmark: '랜드마크', school: '교사동', lab: '연구동' };
+  const pickEl = $('.s3-pick'), pickBtn = $('[data-pick]');
+  const paintPick = () => {
+    const L = typeof opts.bldgs === 'function' ? opts.bldgs() : [];
+    pickBtn.hidden = L.length < 2;
+    if (pickEl.hidden) return;
+    pickEl.innerHTML = `<div class="s3-pick-h"><b>동 고르기</b><span>${L.length}개 동 · 고른 동의 공정을 자세히 봅니다</span></div><div class="s3-pick-g">${L.map(b => `<button type="button" data-id="${b.id}" aria-pressed="${b.cur}"><b>${b.id}</b><span>${KIND[b.kind] || b.kind} · ${b.n}층</span></button>`).join('')}</div>`;
+    pickEl.querySelectorAll('[data-id]').forEach(x => x.addEventListener('click', () => { pickEl.hidden = true; pickBtn.setAttribute('aria-pressed', 'false'); if (x.getAttribute('aria-pressed') === 'true') return; if (viewMode === 'site') { viewMode = 'all'; paintVw(); } userMoved = false; lastWp = null; opts.onPick && opts.onPick(x.dataset.id); }));
+  };
+  pickBtn.addEventListener('click', () => { pickEl.hidden = !pickEl.hidden; pickBtn.setAttribute('aria-pressed', String(!pickEl.hidden)); paintPick(); });
+  paintPick();
   wrap.querySelectorAll('[data-v3]').forEach(b => b.addEventListener('click', () => { viewMode = b.dataset.v3; userMoved = false; lastWp = null; paintVw(); try { localStorage.setItem('bim.sim3dView', viewMode); } catch { /* 저장소 없음 */ } }));
 
   // 공유 형상·재질
@@ -399,16 +458,33 @@ export function createSim3D(host, opts = {}) {
     const clipM = (c, o = {}) => mat(c, { ...o, clip: true });
     const slabI = inst(BOX, clipM(COL.slab, { tex: 'conc' }), NF, 'frame');
     const steelF = ['steel', 'hybrid', 'stick', 'truss', 'module'].includes(ids.frame);
-    const colPer = D.fp.map((f, i) => D.colsX[i].length * D.colsZ[i].length);
+    const SP = structPlan(sc, D);
+    const colPer = SP.cols.map(c => c.length);
     const colOff = [0]; colPer.forEach((n, i) => colOff.push(colOff[i] + n));
     const colI = inst(BOX, clipM(steelF ? COL.steel : COL.conc, { metal: steelF ? 0.5 : 0.05, tex: steelF ? 'steel' : 'conc' }), colOff[NF], 'frame');
     const colPos = [];
+    // 기울어진 부재: 두 점을 잇는 정사각 단면 막대 (트위스트 회전은 점에 이미 들어 있다. yaw로 단면만 층 각도에 맞춘다)
+    const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dir = new THREE.Vector3(), _qw = new THREE.Quaternion();
+    const _xa = new THREE.Vector3(), _za = new THREE.Vector3(), _bm = new THREE.Matrix4();
+    const iseg = (im, i, a, b, w, yaw = 0, d = 0) => {
+      if (i >= im.instanceMatrix.count) return;
+      _a.set(a[0], a[1], a[2]); _b.set(b[0], b[1], b[2]); _dir.subVectors(_b, _a); const L = Math.max(1e-3, _dir.length()); _dir.divideScalar(L);
+      _p.addVectors(_a, _b).multiplyScalar(0.5);
+      if (d && Math.abs(_dir.y) < 0.9) { _xa.crossVectors(_dir, _Y).normalize(); _za.crossVectors(_xa, _dir); _bm.makeBasis(_xa, _dir, _za); _q.setFromRotationMatrix(_bm); _s.set(w, L, d); } // 보: 춤(d)이 위아래로 서게
+      else { _q.setFromUnitVectors(_Y, _dir); if (yaw) _q.multiply(_qw.setFromAxisAngle(_Y, yaw)); _s.set(w, L, w); }
+      _m.compose(_p, _q, _s); im.setMatrixAt(i, _m);
+    };
     sc.floors.forEach((f, i) => {
-      const fp = D.fp[i], xs = D.colsX[i], zs = D.colsZ[i];
+      const xs = D.colsX[i], zs = D.colsZ[i], q = SP.slabs[i];
       let k = colOff[i]; const w = steelF ? 0.5 : 0.8;
-      const cp = []; colPos.push(cp); xs.forEach(x => zs.forEach(z => { cp.push([x, z]); ibox(colI, k++, x - w / 2, x + w / 2, f.e0 + 0.18, f.e1 - 0.32, z - w / 2, z + w / 2); }));
-      ibox(slabI, i, fp.x0, fp.x1, f.e1 - 0.32, f.e1 + 0.18, fp.z0, fp.z1);
+      const cp = []; colPos.push(cp); xs.forEach(x => zs.forEach(z => cp.push([x, z])));
+      SP.cols[i].forEach(c => iseg(colI, k++, c.a, c.b, w, D.rot[i] || 0));
+      ibox(slabI, i, q.x0, q.x1, f.e1 - 0.32, f.e1 + 0.18, q.z0, q.z1);
     });
+    // 전이층: 깊은 전이보 + 내민 쪽 사재 (주인 = 그 보를 품은 아래층. 그 층 골조가 끝나면 보인다)
+    const transOff = [0]; SP.trans.forEach((t, i) => transOff.push(transOff[i] + t.length));
+    const transI = transOff[NF] ? inst(BOX, clipM(steelF ? 0x6f8296 : 0x8f8d88, { metal: steelF ? 0.5 : 0.05, tex: steelF ? 'steel' : 'conc' }), transOff[NF], 'frame') : null;
+    if (transI) { let k = 0; SP.trans.forEach((t, i) => t.forEach(m => { if (m.beam) iseg(transI, k++, m.beam.a, m.beam.b, m.beam.w, 0, m.beam.d); else iseg(transI, k++, m.seg.a, m.seg.b, steelF ? 0.55 : 0.75, D.rot[i] || 0); })); transI.instanceMatrix.needsUpdate = true; }
     // 콘크리트 색: 같은 회색 상자가 쌓인 '레고' 느낌을 덜려고 층(타설 묶음)마다 조금씩 다르고, 갓 친 층은 젖어서 어둡다가 마르며 밝아진다
     const pourTint = (() => {
       const hs = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7 + NF * 0.37) * 43758.5453; return v - Math.floor(v); };
@@ -548,11 +624,11 @@ export function createSim3D(host, opts = {}) {
         const yTop = Math.min(-L.a, -dug); u.visible = yTop > -L.b + 0.01; if (u.visible) setBox(u, 0, pw, -L.b, yTop, -pd / 2, 0);
       });
       // 지하 공종: 앞쪽 흙·지표는 반투명 (twin의 front 불투명도), 지하수위·지층선을 보인다
-      const underV = UNDER_WPS.has(wpId), seeV = underV && !lifeV;
+      const underV = UNDER_WPS.has(wpId), cutOn = !!st.cut, seeV = underV && !lifeV && cutOn; // 단면 보기(아이콘)를 켰을 때만 앞쪽 흙·지표를 반투명하게
       front.forEach(o => { o.visible = true; });
       pitLid.visible = dug < 0.6;
-      const gwOn = underV && cond.gw < sc.dv && cond.gw > SURF;
-      gwLine.visible = gwOn; bnd.visible = underV; gwPl.forEach(o => { o.visible = gwOn; });
+      const gwOn = seeV && cond.gw < sc.dv && cond.gw > SURF;
+      gwLine.visible = gwOn; bnd.visible = seeV; gwPl.forEach(o => { o.visible = gwOn; });
       // 조사
       const target = Math.min(sc.dv - 2, Math.max(depth * 1.6, cond.rockDepth + 3));
       let nb2 = 0, nr = 0;
@@ -611,7 +687,7 @@ export function createSim3D(host, opts = {}) {
 
       // 지상 골조
       const fl = structP * NF, nF = K('frame') ? Math.min(NF, Math.floor(fl)) : 0;
-      slabI.count = nF; colI.count = colOff[nF];
+      slabI.count = nF; colI.count = colOff[nF]; if (transI) transI.count = transOff[nF];
       pourTint(fl, nF);
       // 완성 볼륨 윤곽: 골조 전에는 건물 전체, 골조가 오르는 동안에는 아직 안 올라간 위쪽만 (전체 보기 위쪽 빈 하늘이 '올라갈 자리'로 읽히게)
       ghost.visible = !UNDER_WPS.has(wpId) && (!K('frame') || nF < NF);
@@ -794,7 +870,7 @@ export function createSim3D(host, opts = {}) {
         // 작업조 이름표 (멀리서도 무슨 일을 몇 명이 하는지): 사람이 셋 이상인 조만
         if (ws.length >= 3 && ARCH[kind]) crewTags.push({ t: `${ARCH[kind].n} · ${ws.length}명`, p: [ws.reduce((s, w) => s + w.x, 0) / ws.length, y + 2.6, ws.reduce((s, w) => s + w.z, 0) / ws.length], cls: 'eq crew', n: ws.length });
       };
-      const cutNow = CUT_WPS.has(wpId);
+      const cutNow = cutOn && CUT_WPS.has(wpId);
       const stageKind = (sg) => (sg === 0 ? (steelF ? 'steel' : 'form') : sg === 1 ? 'rebar' : sg === 2 ? 'pour' : 'cure');
       if (active) {
         // 골조 전체를 볼 때는 층 사이클의 단계(거푸집 → 철근 → 타설 → 양생)를 따라 작업조가 바뀐다
@@ -900,7 +976,7 @@ export function createSim3D(host, opts = {}) {
       byWp.forEach((list, wp) => { const on = wp === wpId || (wpId === 'mep' && sys[wp]) || (wpId === 'conc' && (wp === 'pour')); const dm = !on && dimSet && dimSet.has(wp); list.forEach(o => { const b = o.userData.base; let m = on ? accOf(b) : dm ? dimOf(b) : b; if (!on && ghostAbove && b.userData.above) m = dimOf(b); else if (!on && cutNow && SKIN_WPS.has(wp)) m = ghostOf(b, 0.1); if (o.material !== m) o.material = m; }); });
       // 앞쪽 절반 복제본: 지하 공종에서는 흙·지표·흙막이를 반투명하게. 흙 덩어리 뒤쪽은 공법이 투시를 켰을 때만 흐리게
       // 역타 1층 바닥판: 지하를 보는 공종에서는 반투명 (그 밑 굴착·지하 골조가 보이게)
-      if (underV && wpId !== 'support') tdSlab.material = ghostOf(tdSlab.material, 0.22);
+      if (seeV && wpId !== 'support') tdSlab.material = ghostOf(tdSlab.material, 0.22);
       city.surfs.forEach(o => { const b = o.userData.sbase || (o.userData.sbase = o.material), m = seeV ? ghostOf(b, 0.32) : b; if (o.material !== m) o.material = m; });
       twins.forEach(t => {
         const o = t.userData.src; let v = o.visible; for (let q = o.parent; v && q && q !== root; q = q.parent) v = q.visible;
@@ -1045,14 +1121,15 @@ export function createSim3D(host, opts = {}) {
     const win = winFor(sc, wpId), lens = lensAt(sc, wpId, p), tau = lens.tau;
     // 골조 전체를 자세히 볼 때 '지금 작업'은 층 사이클의 단계(거푸집 → 철근 → 타설 → 양생)를 따른다
     if (wpId === 'frame' && lens.lens && st.step && lens.kind !== 'ff') { const sg = lens.fr < 0.35 ? 0 : lens.fr < 0.6 ? 1 : lens.fr < 0.78 ? 2 : 3, steelF = ['steel', 'hybrid', 'stick', 'truss', 'module'].includes(sc.ids.frame); st = { ...st, step: { ...st.step, a: sg === 0 ? (steelF ? 'steel' : 'form') : sg === 1 ? 'rebar' : sg === 2 ? 'pour' : 'cure', k: sg, n: 4 } }; }
-    const fres = safe(`장면 진행 (${wpId})`, () => built.frameAt({ wpId, tau, T, step: st.step, life: viewMode === 'life', lens }), null);
+    const fres = safe(`장면 진행 (${wpId})`, () => built.frameAt({ wpId, tau, T, step: st.step, life: viewMode === 'life', lens, cut: !!ui3.cut }), null);
+    if (ctxObj && ctxObj.update) safe('단지 진행', () => ctxObj.update(tau, sc.R && sc.R.S), null);
     curTau = tau; curWp = wpId; picks = fres && fres.picks ? fres.picks : [];
     if (window.__S3DEBUG) window.__s3picks = picks;
     // 대화 중인 사람 발밑 고리 · 머리 위 이름
     const selP = talk ? picks.find(q => q.id === talk.id) : null;
     selRing.visible = !!selP; if (selP) { selRing.position.set(selP.p[0], selP.g + 0.06, selP.p[2]); const s = 1 + 0.08 * Math.sin(T * 5); selRing.scale.set(s, s, s); }
     // 시점: 전체 보기는 현장·건물 전체를 한 화면에 고정, 작업 부위는 2D 카메라가 보는 범위를 따라간다
-    const under = UNDER_WPS.has(wpId), cutV = CUT_WPS.has(wpId);
+    const under = UNDER_WPS.has(wpId) && !!ui3.cut, cutV = CUT_WPS.has(wpId) && !!ui3.cut, underReal = UNDER_WPS.has(wpId) && !ui3.cut;
     const now = performance.now(), dt = Math.min(0.25, (now - (follow.tl || now)) / 1000); follow.tl = now;
     if (viewMode === 'life' && built.lifeB) {
       // 현장 사람들: 현장 앞 사무소 단지(사무소 · 휴게실 · TBM 마당)를 앞·대로 쪽에서 비스듬히 내려다본다
@@ -1060,6 +1137,18 @@ export function createSim3D(host, opts = {}) {
         lastWp = wpId; userMoved = false;
         const [x0, x1, z0, z1] = built.lifeB.life.box, c = new THREE.Vector3((x0 + x1) / 2 + 1.5, 1.6, (z0 + z1) / 2 - 1.5);
         const dist = clamp(Math.max(x1 - x0, (z1 - z0) * 1.5) * 0.95 + 6, 26, 62), dir = new THREE.Vector3(0.42, 0.55, 1).normalize(), pos = c.clone().addScaledVector(dir, dist);
+        follow.has = true;
+        if (!st.instant && ctl.target.lengthSq() > 0) follow.anim = { t0: now, from: { p: cam.position.clone(), t: ctl.target.clone() }, to: { p: pos, t: c } };
+        else { ctl.target.copy(c); cam.position.copy(pos); }
+      }
+    } else if (viewMode === 'site') {
+      // 단지 전체: 모든 동(지도 위 계획 동 + 지금 동 현장)을 비스듬히 내려다본다. 다른 동도 공정표대로 층마다 오른다
+      if (lastWp !== wpId || follow.site !== (ctxObj && ctxObj.bounds)) {
+        lastWp = wpId; userMoved = false; follow.site = ctxObj && ctxObj.bounds;
+        const B = ctxObj && ctxObj.bounds, D = built.D;
+        const x0 = Math.min(0, B ? B.x0 : 0), x1 = Math.max(sc.G.pw, B ? B.x1 : sc.G.pw), z0 = Math.min(-D.pd / 2, B ? B.z0 : 0), z1 = Math.max(D.pd / 2, B ? B.z1 : 0), h = Math.max(sc.G.H, B ? B.h : 0);
+        const c = new THREE.Vector3((x0 + x1) / 2, h * 0.18, (z0 + z1) / 2), span = Math.max(x1 - x0, (z1 - z0), h * 1.4);
+        const dist = clamp(span * 1.3 / Math.max(0.6, Math.min(1.4, cam.aspect)) + 60, 140, 3000), dir = new THREE.Vector3(0.62, 0.78, 0.9).normalize(), pos = c.clone().addScaledVector(dir, dist);
         follow.has = true;
         if (!st.instant && ctl.target.lengthSq() > 0) follow.anim = { t0: now, from: { p: cam.position.clone(), t: ctl.target.clone() }, to: { p: pos, t: c } };
         else { ctl.target.copy(c); cam.position.copy(pos); }
@@ -1085,7 +1174,7 @@ export function createSim3D(host, opts = {}) {
         lastWp = wpId; userMoved = false;
         const far = MEPS.includes(wpId) ? 1.7 : ROOMS.includes(wpId) ? 1.35 : 1.05;
         const dist = clamp(span / (2 * Math.tan(cam.fov * Math.PI / 360)) / cam.aspect * far, 20, 1400);
-        const dir = new THREE.Vector3(under ? 0.42 : cutV ? 0.38 : 0.62, under ? 0.2 : cutV ? 0.3 : 0.42, 1).normalize();
+        const dir = new THREE.Vector3(under ? 0.42 : cutV ? 0.38 : 0.62, under ? 0.2 : cutV ? 0.3 : underReal ? 0.9 : 0.42, 1).normalize(); // 실제 보기에서 땅속 공종은 위에서 굽어봐 터 안이 보이게
         follow.t.copy(tgt); follow.has = true;
         if (!st.instant && ctl.target.lengthSq() > 0) { follow.anim = { t0: performance.now(), from: { p: cam.position.clone(), t: ctl.target.clone() }, to: { p: tgt.clone().addScaledVector(dir, dist), t: tgt.clone() } }; }
         else { ctl.target.copy(tgt); cam.position.copy(tgt.clone().addScaledVector(dir, dist)); }

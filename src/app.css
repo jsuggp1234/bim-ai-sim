@@ -107,3 +107,58 @@ body[data-page="use"] #u-tabs .sx-tabs::-webkit-scrollbar { display: none; }
 body[data-page="use"] #u-tabs .sx-tabs button { flex: none; }
 /* 모바일: 앞뒤 단계 버튼은 아래 탭 막대가 대신한다 */
 @media (max-width: 760px) { .declutter .sx-head .sx-act { display: none; } }
+
+/* =====================================================================
+   글자: 포트폴리오(theypstudio.com, mobile.css)와 같은 크기 체계 — 작은 글자, 크기 대신 여백·정렬로 위계
+   모바일 7.5/8/8.5/10/11/12/15px · 데스크톱 8/8.5/9/10.5/11.5/13/18px, 굵기는 400 (로고만 600)
+   ===================================================================== */
+:root { --t-xxs: 8px; --t-xs: 8.5px; --t-s: 9px; --t-m: 10.5px; --t-l: 11.5px; --t-xl: 13px; --t-xxl: 18px; }
+@media (max-width: 760px) { :root { --t-xxs: 7.5px; --t-xs: 8px; --t-s: 8.5px; --t-m: 10px; --t-l: 11px; --t-xl: 12px; --t-xxl: 15px; } }
+body { font-size: var(--t-m); line-height: 1.45; letter-spacing: -0.01em; }
+.yp-logo { font-family: "Helvetica Now Variable", "Helvetica Now Text", "Helvetica Neue", Helvetica, Inter, Arial, sans-serif; font-size: 9px; letter-spacing: .06em; }
+@media (max-width: 760px) { .yp-logo { font-size: 8px; letter-spacing: .04em; } }
+.theme-btn { font-size: var(--t-xxs); }
+.steps a, .steps a .t { font-size: 10px !important; font-weight: 400 !important; }
+.steps a.cur { font-weight: 400 !important; }
+@media (max-width: 760px) { .top .steps a .t { font-size: 8.5px !important; } .top .steps .si .yic { width: 16px; height: 16px; } }
+/* 제목·소제목·본문 */
+.sx-title, .declutter .sx-title, .page-h h1, .sws-t h1 { font-size: var(--t-xxl) !important; font-weight: 400 !important; letter-spacing: -0.01em !important; line-height: 1.2 !important; }
+.sx-sub h2, .sec-title h2, .sec-h h2, h2, h3, .in-t { font-size: var(--t-l) !important; font-weight: 400 !important; letter-spacing: -0.01em !important; }
+.sx-guide, .sx-guide b, .declutter .sx-guide { font-size: var(--t-m) !important; font-weight: 400 !important; }
+.sx-stats dt, .sws-k dt { font-size: var(--t-xs) !important; }
+.sx-stats dd, .declutter .sx-stats dd { font-size: var(--t-xl) !important; font-weight: 400 !important; }
+.sws-k dd { font-size: var(--t-l) !important; }
+.btn { font-size: var(--t-s) !important; font-weight: 400 !important; letter-spacing: .01em; }
+.btn.big { font-size: var(--t-m) !important; }
+.sx-tabs button, .declutter .sx-tabs button { font-size: var(--t-s) !important; }
+.u-name { font-size: var(--t-m) !important; font-weight: 400 !important; }
+.u-w em, .u-foot { font-size: var(--t-xs) !important; }
+.tip-pop { font-size: var(--t-m); }
+/* 공법 화면 글자 */
+.wo-n { font-size: var(--t-m) !important; font-weight: 400 !important; }
+.wo-sc { font-size: var(--t-m) !important; }
+.wo-d, .o-rec, .o-tag, .o-no { font-size: var(--t-xs) !important; }
+.sim-cap, .sim-cap b { font-size: var(--t-m) !important; font-weight: 400 !important; }
+.sws-sp button { font-size: var(--t-s) !important; }
+.st-h, .st-h b { font-size: var(--t-s) !important; font-weight: 400 !important; }
+.s3-hud b, .s3-hud .s3-t, .s3-now b { font-size: var(--t-l) !important; font-weight: 500 !important; }
+.s3-hud span, .s3-now span, .s3-now em { font-size: var(--t-xs) !important; }
+.s3-lbs .lb, .s3-lbs > * { font-size: var(--t-xs) !important; }
+/* 매스 → 공법: 시뮬레이션 바로 아래 큰 버튼 */
+.to-next { display: flex; justify-content: flex-end; padding: 10px 16px 18px; max-width: var(--max); margin: 0 auto; }
+.to-next .btn { min-width: 220px; justify-content: center; }
+@media (max-width: 760px) { .to-next { padding: 8px 14px 14px; } .to-next .btn { width: 100%; padding: 13px 14px; } }
+
+/* 동 고르기 */
+.s3-pick { position: absolute; z-index: 6; right: 58px; top: 50%; transform: translateY(-50%); width: min(340px, calc(100% - 80px)); max-height: min(70%, 460px); display: flex; flex-direction: column; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--paper) 94%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 10px 30px rgba(0,0,0,.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.s3-pick[hidden] { display: none; }
+.s3-pick-h { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; font-size: var(--t-m, 10.5px); }
+.s3-pick-h span { color: var(--ink-3, #888); font-size: var(--t-s, 9px); }
+.s3-pick-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; overflow: auto; }
+.s3-pick-g button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); cursor: pointer; text-align: left; font: inherit; font-size: var(--t-s, 9px); }
+.s3-pick-g button b { font-weight: 600; font-size: var(--t-m, 10.5px); }
+.s3-pick-g button span { color: var(--ink-3, #888); }
+.s3-pick-g button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.s3-pick-g button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.s3-pick-g button[aria-pressed="true"] span { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+@media (max-width: 700px) { .s3-pick { right: 8px; left: 8px; width: auto; top: 48px; transform: none; max-height: 60%; } }

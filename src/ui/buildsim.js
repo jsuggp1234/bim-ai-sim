@@ -29,7 +29,7 @@ let CUR = null; // 지금 그리는 프레임의 맥락 (장비가 차로를 쓰
 
 // ---------- 장면 ----------
 export function makeScene(R, known) {
-  const G = sectionGeom(R.gen, R.d);
+  const G = sectionGeom(R.gen, R.d, R.pick);
   const W = wpWindows(R.S, G.main), PW = playWindows(W);
   const cond = R.cond, d = R.d, adj = cond.adj;
   // 지도에서 대지 둘레를 읽었으면 가장 가까운 건물의 실제 높이·도로 폭을 쓴다. 150m 안에 건물이 없으면(adjOpen) 낮은 먼 시설로 둔다

@@ -38,8 +38,14 @@ function envelopeOf(main) {
   const cx = xIsU ? -eu0 / du : -ev0 / dv, baseX = (xIsU ? W : D) / (xIsU ? du : dv);
   return { short: Math.min(du, dv), long: Math.max(du, dv), fr, cx, baseX };
 }
-export function sectionGeom(gen, d) {
-  const main = mainBuilding(gen);
+// 시뮬레이션할 수 있는 동 (지하·부속 설비 빼고 폭 8m 이상): 동 선택 목록
+export function simBuildings(gen) {
+  const w = (b) => { const r = b.rect || { u0: 0, u1: 20, v0: 0, v1: 20 }; return Math.min(r.u1 - r.u0, r.v1 - r.v0); };
+  return gen.bldgs.filter(b => b.kind !== 'basement' && !AUX.has(b.kind) && w(b) >= 8 && (b.floors || []).length);
+}
+// pick: 고른 동 id (없거나 못 찾으면 대표 동)
+export function sectionGeom(gen, d, pick) {
+  const main = (pick && simBuildings(gen).find(b => b.id === pick)) || mainBuilding(gen);
   const r = main.rect, env = envelopeOf(main), bwRaw = env ? env.short : Math.min(r.u1 - r.u0, r.v1 - r.v0);
   const bw = clamp(bwRaw, 12, 90);
   const bs = gen.bldgs.filter(b => b.kind === 'basement' && (b.block === main.block || !main.block));

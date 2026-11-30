@@ -16,6 +16,9 @@ const P = {
   process: '<rect x="3" y="4" width="18" height="17" rx="1"/><path d="M3 9h18M8 2v4M16 2v4M7 13h5M10 17h7"/>',
   budget: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a2.5 2 0 0 0-2.5-1.5c-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2a2.5 2 0 0 1-2.5-1.5M12 6.5V8M12 16v1.5"/>',
   risk: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.5"/>',
+  complex: '<path d="M2 21h20"/><path d="M4 21V9h5v12M10 21V4h5v17M16 21v-9h4v9"/>',
+  bldg: '<path d="M7 21V5l6-2v18M13 9h4v12M3 21h18"/><path d="M9.5 8h1M9.5 12h1M9.5 16h1"/>',
+  cut: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/><path d="M3 21L21 3" stroke-dasharray="2 2.5"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
 };
 export function icon(name, size = 18) {
