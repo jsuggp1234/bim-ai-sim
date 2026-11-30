@@ -22,7 +22,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # V-World 인증키(지번 → 필지 경계·용도지역): 저장소 비밀 VWORLD_KEY가 있으면 빌드에 넣는다. 키는 등록한 도메인에서만 동작한다
       - run: npm run build
+        env:
+          VITE_VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

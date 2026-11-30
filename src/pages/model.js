@@ -5,6 +5,7 @@ import { pipeline, fmt, won, onThemeChange, tip } from '../pipeline.js';
 import { useOf } from '../sim/uses.js';
 import { head, sub, escH } from '../ui/sys.js';
 import { modelFromIFC, parseBoundary, defaultSiteFor } from '../sim/ifcmodel.js';
+import { lookupParcel, vworldKey, setVworldKey, keySource, KEY_RE } from '../sim/vworld.js';
 import { fallbackFor } from '../sim/ctxload.js';
 import { createViewer } from '../sim/viewer.js';
 
@@ -80,6 +81,11 @@ export function mount(root) {
     } finally { busy = false; }
   }
 
+  // 대지 경계 다각형: 중심으로 옮기고 긴 변이 가로가 되게 돌린다 (시뮬레이션의 직사각형 대지와 같은 방향)
+  function sitePoly(s) {
+    const n = s.pts.length, cx = s.pts.reduce((a, p) => a + p[0], 0) / n, cz = s.pts.reduce((a, p) => a + p[1], 0) / n, t = -(s.rot || 0) * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
+    return s.pts.map(([x, z]) => { const dx = x - cx, dz = z - cz; return `${(dx * c - dz * sn).toFixed(2)},${(-(dx * sn + dz * c)).toFixed(2)}`; }).join(' ');
+  }
   // 평면 그림: 기준층 윤곽(모델 좌표, 기준층 중심 기준)과 대지 사각형
   function planSVG(m) {
     const s = m.site, A = s.area, asp = Math.max(1, s.aspect || 1), W = Math.sqrt(A * asp), D = A / W;
@@ -89,7 +95,7 @@ export function mount(root) {
     const poly = (h) => h.map(p => p.join(',')).join(' ');
     const bw = base ? Math.sqrt(base.area * m.typ.w / m.typ.d) : 0, bd = base ? base.area / bw : 0;
     return `<svg viewBox="${vb}" class="md-plan" role="img" aria-label="대지와 건물 평면">
-      <rect x="${-W / 2}" y="${-D / 2}" width="${W}" height="${D}" class="md-site"/>
+      ${s.pts && s.pts.length > 2 ? `<polygon points="${sitePoly(s)}" class="md-site"/>` : `<rect x="${-W / 2}" y="${-D / 2}" width="${W}" height="${D}" class="md-site"/>`}
       ${base ? `<rect x="${-bw / 2}" y="${-bd / 2}" width="${bw}" height="${bd}" class="md-base"/>` : ''}
       ${big && big.hull.length > 2 ? `<polygon points="${poly(big.hull)}" class="md-big"/>` : ''}
       <rect x="${-m.typ.w / 2}" y="${-m.typ.d / 2}" width="${m.typ.w}" height="${m.typ.d}" class="md-typ"/>
@@ -116,10 +122,16 @@ export function mount(root) {
     $('m-body').innerHTML = `
     <section class="sx-sec">${subO('03.2', '3D 확인', `${escH(m.name)} · ${m.schema} · 불러온 날 ${m.loaded || '—'}`)}
       <div class="ws md-ws"><div class="stage" id="m-stage"></div></div></section>
-    <section class="sx-sec">${subO('03.3', '대지 경계', s.src === 'auto' ? '아직 넣지 않아 건물 둘레 6m 여유로 가정했습니다' : s.src === 'poly' ? `좌표 ${s.n}점에서 계산` : '직접 넣은 면적·비례')}
+    <section class="sx-sec">${subO('03.3', '대지 경계', s.src === 'auto' ? '아직 넣지 않아 건물 둘레 6m 여유로 가정했습니다' : s.src === 'parcel' ? `${escH(s.addr || s.jibun || '지번')} · 연속지적도 필지${s.zone ? ' · ' + escH(s.zone) : ''}` : s.src === 'poly' ? `좌표 ${s.n}점에서 계산` : '직접 넣은 면적·비례')}
       <div class="md-grid">
         <div class="panel pad">${planSVG(m)}</div>
         <div class="panel pad md-site-in">
+          <label for="m-jibun" class="label-sm">지번으로 찾기 (V-World 연속지적도·용도지역)</label>
+          <div class="md-row"><input type="text" id="m-jibun" placeholder="서울 성동구 성수동1가 685-412" value="${escH(s.query || '')}"><button type="button" class="chipbtn" id="m-jibun-go">찾기</button></div>
+          ${s.src === 'parcel' ? `<p class="md-note">필지 ${fmt(s.area)}㎡ · 꼭짓점 ${s.n}개${s.parts > 1 ? ` · 조각 ${s.parts}개 중 가장 큰 것` : ''}${s.zone ? ` · 용도지역 <b>${escH(s.zone)}</b>` : ''}${s.pnu ? ` · PNU ${escH(s.pnu)}` : ''}. 여러 필지를 합친 대지는 아래 면적을 직접 고쳐 주세요.</p>` : ''}
+          <details class="sx-more md-key"${vworldKey() ? '' : ' open'}><summary>V-World 인증키 ${keySource() === 'build' ? '(사이트에 설정됨)' : keySource() === 'local' ? '(이 브라우저에 저장됨)' : '(필요)'}</summary>
+            <div class="md-row"><input type="text" id="m-key" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" autocomplete="off" spellcheck="false"><button type="button" class="chipbtn" id="m-key-set">저장</button></div>
+            <p class="hint">vworld.kr에서 발급한 키. 이 브라우저에만 저장되고 키를 등록한 도메인에서만 동작합니다.</p></details>
           <div class="ctl"><label for="m-area">대지 면적</label><span class="inbox"><input type="number" id="m-area" min="30" max="5000000" step="1" value="${s.area}"><span class="unit">㎡</span></span></div>
           <div class="ctl"><label for="m-asp">긴 변 ÷ 짧은 변</label><span class="inbox"><input type="number" id="m-asp" min="1" max="6" step="0.05" value="${s.aspect}"><span class="unit">배</span></span></div>
           <button type="button" class="chipbtn" id="m-site-set">면적·비례 적용</button>
@@ -127,8 +139,8 @@ export function mount(root) {
           <textarea id="m-poly" rows="5" placeholder="0, 0&#10;32.5, 0&#10;32.5, 21&#10;0, 21"></textarea>
           <button type="button" class="chipbtn" id="m-poly-set">좌표로 대지 만들기</button>
           <div id="m-site-msg" role="status"></div>
-          ${s.src === 'poly' && s.fill < 0.85 ? `<p class="hint">대지가 사각형이 아니어서(외접 사각형의 ${Math.round(s.fill * 100)}%) 시뮬레이션은 같은 면적의 사각형으로 계산합니다. 굴착·흙막이 길이가 조금 짧게 나올 수 있습니다.</p>` : ''}
-          <p class="hint">위치·지반·주변 맥락은 02 Site에서 고른 택지(${escH(R.site.name)})를 그대로 씁니다. 대지 경계를 지번으로 바로 불러오는 기능은 V-World 키를 연결한 뒤 붙입니다.</p>
+          ${(s.src === 'poly' || s.src === 'parcel') && s.fill < 0.85 ? `<p class="hint">대지가 사각형이 아니어서(외접 사각형의 ${Math.round(s.fill * 100)}%) 시뮬레이션은 같은 면적의 사각형으로 계산합니다. 굴착·흙막이 길이가 조금 짧게 나올 수 있습니다.</p>` : ''}
+          <p class="hint">${s.src === 'parcel' ? '지번으로 찾은 필지의 위치(위도·경도)를 씁니다. 지반·주변 맥락 자료는 02 Site에서 고른 택지 것을 그대로 씁니다.' : `위치·지반·주변 맥락은 02 Site에서 고른 택지(${escH(R.site.name)})를 그대로 씁니다.`}</p>
         </div>
       </div></section>
     <section class="sx-sec">${subO('03.4', '층별 추출 결과', `지상 ${fmt(m.gfaAbove)}㎡ · 지하 ${fmt(m.gfaBelow)}㎡ · 높이 ${fmt(m.height, 1)}m`)}
@@ -158,6 +170,8 @@ export function mount(root) {
     else stage.insertAdjacentHTML('beforeend', '<div class="warnbox" style="margin:14px">이 기기에서 WebGL을 쓸 수 없어 3D를 표시하지 못했습니다.</div>');
   }
 
+  // 그림용 경계 점: 최대 64점, 0.01m
+  const slim = (pts) => { const st2 = Math.max(1, Math.ceil(pts.length / 64)); return pts.filter((_, i) => i % st2 === 0).map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]); };
   function setSite(site) {
     const m = st().model; if (!m) return;
     store.set({ model: { ...m, site } });
@@ -172,8 +186,28 @@ export function mount(root) {
     $('m-poly-set').addEventListener('click', () => {
       const b = parseBoundary($('m-poly').value);
       if (b.error) { $('m-site-msg').innerHTML = `<div class="warnbox">${escH(b.error)}</div>`; return; }
-      setSite({ area: b.area, aspect: Math.max(1, b.aspect), rot: b.rot, fill: b.fill, n: b.n, src: 'poly' });
+      setSite({ area: b.area, aspect: Math.max(1, b.aspect), rot: b.rot, fill: b.fill, n: b.n, pts: slim(b.pts), src: 'poly' });
     });
+    $('m-key-set').addEventListener('click', () => {
+      const k = $('m-key').value.trim();
+      if (!KEY_RE.test(k)) { $('m-site-msg').innerHTML = '<div class="warnbox">인증키 모양이 아닙니다 (8-4-4-4-12자리 영문·숫자).</div>'; return; }
+      setVworldKey(k); $('m-site-msg').innerHTML = '<div class="okbox">키를 이 브라우저에 저장했습니다. 지번을 넣고 찾기를 눌러 보세요.</div>';
+    });
+    const go = async () => {
+      const qy = $('m-jibun').value.trim(); if (!qy) return;
+      if (!vworldKey()) { $('m-site-msg').innerHTML = '<div class="warnbox">먼저 V-World 인증키를 저장해 주세요.</div>'; root.querySelector('.md-key').open = true; return; }
+      $('m-site-msg').innerHTML = '<div class="infobox">V-World에서 필지를 찾는 중…</div>'; $('m-jibun-go').disabled = true;
+      try {
+        const r = await lookupParcel(qy);
+        if (r.error) { $('m-site-msg').innerHTML = `<div class="warnbox">${escH(r.error)}</div>`; return; }
+        const b = r.boundary;
+        setSite({ area: b.area, aspect: Math.max(1, b.aspect), rot: b.rot, fill: b.fill, n: b.n, pts: slim(b.pts), src: 'parcel', query: qy, addr: b.addr, jibun: b.jibun, pnu: b.pnu, zone: b.zone, parts: b.parts, lat: +b.lat.toFixed(6), lng: +b.lng.toFixed(6) });
+      } catch (e) {
+        $('m-site-msg').innerHTML = `<div class="warnbox">${escH(String(e && e.message || e))}. 키에 등록한 서비스 URL과 지금 주소(${escH(location.origin)})가 같은지 확인해 주세요.</div>`;
+      } finally { const bt = $('m-jibun-go'); if (bt) bt.disabled = false; }
+    };
+    $('m-jibun-go').addEventListener('click', go);
+    $('m-jibun').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   }
 
   $('m-file').addEventListener('change', (e) => readFile(e.target.files[0]));
