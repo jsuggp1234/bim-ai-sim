@@ -20,8 +20,8 @@ function run(use, site, mx, proc) {
 }
 const within = (v, ref, tol, msg) => assert.ok(Math.abs(v - ref) / ref <= tol, `${msg}: ${v.toFixed(1)} vs 실제 ${ref.toFixed(1)} (허용 ±${tol * 100}%)`);
 
-test('실제 현장 자료: 58건, 묶음마다 공기가 날짜에서 계산된다', () => {
-  assert.equal(REAL_SITES.length, 58);
+test('실제 현장 자료: 82건, 묶음마다 공기가 날짜에서 계산된다', () => {
+  assert.equal(REAL_SITES.length, 82);
   for (const g of Object.keys(BENCH_GROUPS)) assert.ok(REAL_SITES.some(r => r.g === g), g);
   REAL_SITES.forEach(r => { assert.ok(r.months > 12 && r.months < 60, r.name); assert.ok(r.gfa > 1e4, r.name); });
   const h = stats(REAL_SITES.filter(r => r.g === 'housing').map(r => r.months));
@@ -89,4 +89,20 @@ test('공법 배수 완화·달력: 겹친 단축 효과는 40%만, 한 주 작�
   // 마감은 골조가 끝난 뒤에도 몇 달 이어진다 (예전에는 석 달 안에 끝났다)
   const top = [...R.S.blds.values()].sort((a, b) => b.F - a.F)[0];
   assert.ok((top.commE - top.structEnd) / 30.44 > 7, `상량 → 준공 ${((top.commE - top.structEnd) / 30.44).toFixed(1)}개월`);
+});
+
+test('묶음별 대표 규모: 전통 공법 기준선 공기가 비슷한 규모 실제 현장 중앙값과 12% 안 (산군 82곳)', () => {
+  const cases = [
+    ['housing', C('500세대', 37.5, 127, 28500, { units: 500, maxFloors: 20, avgUnit: 66, far: 200, netRatio: 100 })],
+    ['housing', C('1,500세대', 37.5, 127, 85500, { units: 1500, maxFloors: 25, avgUnit: 66, far: 200, netRatio: 100 })],
+    ['office', C('업무 6천㎡', 37.5, 127, 6000), { far: 800, maxFloors: 25, basement: 6 }],
+    ['office', C('업무 1만㎡', 37.5, 127, 10000), { far: 600, maxFloors: 20, basement: 5 }],
+    ['fab', C('공장', 37.5, 127, 40000), { far: 150, maxFloors: 6, basement: 1 }],
+    ['dc', C('데이터센터', 37.5, 127, 10000), { far: 300, maxFloors: 6, basement: 2 }],
+    ['hospital', C('병원', 37.5, 127, 15000), { far: 200, maxFloors: 10, basement: 3 }],
+  ];
+  for (const [use, site, mx] of cases) {
+    const x = run(use, site, mx), b = benchFor(use, x.base.gfa);
+    within(x.base.months, b.st.med, 0.12, `${site.name} 기준선`);
+  }
 });
