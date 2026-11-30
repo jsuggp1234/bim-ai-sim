@@ -6,7 +6,8 @@ import { store } from '../store.js';
 import { pipeline, fmt, won, tip, download, csv, onThemeChange, setOptState } from '../pipeline.js';
 import { CLASH_TYPES, optimize, describeMoves } from '../sim/clash.js';
 import { head, sub, dot, escH } from '../ui/sys.js';
-import { scheduleBenchHTML, bindBenchTips } from '../ui/benchcard.js';
+import { scheduleBenchHTML, bindBenchTips, confHTML } from '../ui/benchcard.js';
+import { toMSPDI } from '../sim/export-schedule.js';
 
 export const title = '05 4D·간섭';
 
@@ -86,7 +87,7 @@ export function mount(root) {
     <div class="sec p4">
       <div><div class="sec-title"><span class="n">05.4</span><h2>마일스톤</h2><span class="hint">상량 = 블록의 마지막 동 골조 완료</span></div>
         <div class="panel"><div class="tw"><table class="ms-table" id="p-ms"></table></div></div>
-        <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn ghost" type="button" id="p-csv">공정표 CSV</button></div></div>
+        <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn ghost" type="button" id="p-csv">공정표 CSV</button><button class="btn ghost" type="button" id="p-mspdi" title="MS Project에서 바로 열립니다. Primavera P6는 가져오기 → Microsoft Project (XML)">MS Project · P6 (XML)</button></div></div>
       <div><div class="sec-title"><span class="n">05.5</span><h2>공정 변수</h2></div>
         <div class="panel" id="p-ctl">
           <div class="grp"><div class="ctl"><label for="p-start">건축 착공</label><span class="inbox"><input type="month" id="p-start" min="2026-01" max="2035-12"></span></div>
@@ -241,7 +242,7 @@ export function mount(root) {
   }
 
   // ---------- 실제 현장 대비 ----------
-  function renderBench() { $('p-bench').innerHTML = scheduleBenchHTML(R); }
+  function renderBench() { $('p-bench').innerHTML = confHTML(R, 'time') + scheduleBenchHTML(R); }
 
   // ---------- 변수 ----------
   const params = () => ({ ...P4_DEFAULTS, ...(store.get().proc || {}) });
@@ -317,6 +318,10 @@ export function mount(root) {
     $('p-ws').classList.toggle('r-off', off);
     renderTrack();
   }));
+  $('p-mspdi').addEventListener('click', () => {
+    const { xml } = toMSPDI(S, { name: `${R.u.name} · ${site.name} 공정`, catName: CAT_NAME });
+    download(`${site.id}-4d-schedule.xml`, xml, 'application/xml;charset=utf-8');
+  });
   $('p-csv').addEventListener('click', () => {
     const rows = [['블록', '동', '공종', '작업', '시작', '끝', '기간_일']];
     S.acts.forEach(a => rows.push([a.block, a.bldg || '', CAT_NAME[a.cat], a.name, dateAt(S.t0, a.start).toISOString().slice(0, 10), dateAt(S.t0, a.end).toISOString().slice(0, 10), Math.round(a.end - a.start)]));

@@ -85,14 +85,15 @@ export function estimate(gen, Q, S, pIn) {
   const items = []; // {cat, block, bi, use, amount(만원), act: {block, bi, cat} 또는 floor 시점}
   const push = (cat, amount, ref) => { if (amount > 0) items.push({ cat, amount, ...ref }); };
   // 지반조사: 부지 면적·조사 일수 비례
-  push('geo', gen.totals.lotArea * 0.25 * (m.surveyDays / 35) * (m.unc < 0.7 ? 1.5 : 1), { block: '*', acts: ['survey'] });
+  push('geo', gen.totals.lotArea * 0.25 * (m.surveyDays / 35) * (m.unc < 0.7 ? 1.5 : 1), { block: '*', acts: ['survey'], line: 'geo-survey', qty: gen.totals.lotArea });
   // 블록: 지반 개량·차수·토공·흙막이·기초·지하
-  gen.blocks.forEach(bl => { if (m.improveCost > 0) push('geo', bl.area * m.improveCost, { block: bl.id, acts: ['improve'] }); });
+  gen.blocks.forEach(bl => { if (m.improveCost > 0) push('geo', bl.area * m.improveCost, { block: bl.id, acts: ['improve'], line: 'geo-improve', qty: bl.area }); });
   Q.basements.forEach(bs => {
-    if (m.waterCost > 0) push('geo', bs.retainWall * m.waterCost, { block: bs.block, acts: ['wall'] });
-    push('earth', bs.volume * p.earth + bs.retainWall * p.retain * m.retainK / 0.85, { block: bs.block, acts: ['wall', 'earth'] });
-    push('found', bs.foot * p.found * m.foundK, { block: bs.block, acts: ['found'] });
-    push('base', bs.area * (p.structBase * m.concCostK + p.finBase + p.mepBase) * (bs.hB1 >= 7.5 ? 1.6 : 1) * (1 + (m.bwpK - 1) * 0.15), { block: bs.block, acts: ['base'], use: 'parking' });
+    if (m.waterCost > 0) push('geo', bs.retainWall * m.waterCost, { block: bs.block, acts: ['wall'], line: 'geo-water', qty: bs.retainWall });
+    push('earth', bs.volume * p.earth, { block: bs.block, acts: ['earth'], line: 'earth', qty: bs.volume });
+    push('earth', bs.retainWall * p.retain * m.retainK / 0.85, { block: bs.block, acts: ['wall'], line: 'retain', qty: bs.retainWall });
+    push('found', bs.foot * p.found * m.foundK, { block: bs.block, acts: ['found'], line: 'found', qty: bs.foot });
+    push('base', bs.area * (p.structBase * m.concCostK + p.finBase + p.mepBase) * (bs.hB1 >= 7.5 ? 1.6 : 1) * (1 + (m.bwpK - 1) * 0.15), { block: bs.block, acts: ['base'], use: 'parking', line: 'base', qty: bs.area });
   });
   // 동·층
   gen.bldgs.forEach((b, bi) => {
@@ -105,30 +106,30 @@ export function estimate(gen, Q, S, pIn) {
       const X = FLOOR_USES[f.use];
       if (X) {
         const cyl = b.shape === 'cyl' || b.shape === 'rack';
-        push('struct', f.area * X.st * hr * (cyl ? 1 : m.structCostK / 1.05) * m.concCostK, { block: b.block, bi, fi, use: f.use });
-        push('skin', Q.facadeOf(b, f) * X.sk * (cyl ? 1 : m.skinK / 0.85), { block: b.block, bi, acts: ['skin'], use: f.use });
-        push('fin', f.area * X.fn * (1 - m.finSave * 0.3) * m.finK, { block: b.block, bi, acts: ['fin'], use: f.use });
-        push('mep', f.area * X.mp * m.mepK, { block: b.block, bi, acts: ['mep'], use: f.use });
-        if (X.eq) push('equip', f.area * X.eq, { block: b.block, bi, acts: ['mep', 'comm'], use: f.use });
+        push('struct', f.area * X.st * hr * (cyl ? 1 : m.structCostK / 1.05) * m.concCostK, { block: b.block, bi, fi, use: f.use, line: 'struct', qty: f.area });
+        push('skin', Q.facadeOf(b, f) * X.sk * (cyl ? 1 : m.skinK / 0.85), { block: b.block, bi, acts: ['skin'], use: f.use, line: 'skin', qty: Q.facadeOf(b, f) });
+        push('fin', f.area * X.fn * (1 - m.finSave * 0.3) * m.finK, { block: b.block, bi, acts: ['fin'], use: f.use, line: 'fin', qty: f.area });
+        push('mep', f.area * X.mp * m.mepK, { block: b.block, bi, acts: ['mep'], use: f.use, line: 'mep', qty: f.area });
+        if (X.eq) push('equip', f.area * X.eq, { block: b.block, bi, acts: ['mep', 'comm'], use: f.use, line: 'equip', qty: f.area });
         return;
       }
       const res = isRes(f.use) || (b.kind === 'apt' || b.kind === 'officetel');
       const st = (res ? p.structRes : p.structOffice) * (f.roof ? 1.3 : f.use === 'refuge' ? 1.25 : 1);
-      push('struct', f.area * st * hr * m.structCostK / 1.05 * m.concCostK, { block: b.block, bi, fi, use: f.use });
-      push('skin', Q.facadeOf(b, f) * (X0 ? 110 : skinU) * (b.kind === 'landmark' ? hr : 1) * m.skinK / 0.85, { block: b.block, bi, acts: ['skin'], use: f.use });
+      push('struct', f.area * st * hr * m.structCostK / 1.05 * m.concCostK, { block: b.block, bi, fi, use: f.use, line: 'struct', qty: f.area });
+      push('skin', Q.facadeOf(b, f) * (X0 ? 110 : skinU) * (b.kind === 'landmark' ? hr : 1) * m.skinK / 0.85, { block: b.block, bi, acts: ['skin'], use: f.use, line: 'skin', qty: Q.facadeOf(b, f) });
       const fin = f.use === 'res' ? p.finRes : f.use === 'officetel' ? p.finOfficetel : f.use === 'office' ? p.finOffice : f.use === 'mech' ? p.finBase : p.finRetail;
-      push('fin', f.area * fin * m.finK, { block: b.block, bi, acts: ['fin'], use: f.use });
-      push('mep', f.area * (res ? p.mepRes : p.mepOffice) * (f.use === 'mech' ? 1.8 : 1) * m.mepK, { block: b.block, bi, acts: ['mep'], use: f.use });
+      push('fin', f.area * fin * m.finK, { block: b.block, bi, acts: ['fin'], use: f.use, line: 'fin', qty: f.area });
+      push('mep', f.area * (res ? p.mepRes : p.mepOffice) * (f.use === 'mech' ? 1.8 : 1) * m.mepK, { block: b.block, bi, acts: ['mep'], use: f.use, line: 'mep', qty: f.area });
     });
     // 지붕 방수·마감 (만원/㎡ 지붕 면적)
-    if (b.foot > 0) push('skin', b.foot * 9 * m.roofK, { block: b.block, bi, acts: ['skin'], use: (b.floors.filter(f => f.lv > 0).slice(-2)[0] || {}).use });
-    push('lift', liftCount(b) * (p.liftBase + p.liftPerFl * b.storeys) * 1e4 * m.liftK, { block: b.block, bi, acts: ['comm'], use: b.kind === 'apt' ? 'res' : b.kind === 'officetel' ? 'officetel' : 'office' });
+    if (b.foot > 0) push('skin', b.foot * 9 * m.roofK, { block: b.block, bi, acts: ['skin'], use: (b.floors.filter(f => f.lv > 0).slice(-2)[0] || {}).use, line: 'roof', qty: b.foot });
+    push('lift', liftCount(b) * (p.liftBase + p.liftPerFl * b.storeys) * 1e4 * m.liftK, { block: b.block, bi, acts: ['comm'], use: b.kind === 'apt' ? 'res' : b.kind === 'officetel' ? 'officetel' : 'office', line: 'lift', qty: liftCount(b) });
   });
   // 품질·안전 기술: 직접비의 일정 비율
-  if (m.qaCostPct > 0) { const d0 = items.reduce((s2, x) => s2 + x.amount, 0); push('qa', d0 * m.qaCostPct / 100, { block: '*', acts: [] }); }
+  if (m.qaCostPct > 0) { const d0 = items.reduce((s2, x) => s2 + x.amount, 0); push('qa', d0 * m.qaCostPct / 100, { block: '*', acts: [], line: 'qa', qty: 1 }); }
   gen.blocks.forEach(bl => {
     const ext = Math.max(0, bl.area - gen.bldgs.filter(x => x.block === bl.id && x.kind !== 'basement').reduce((s, x) => s + x.foot, 0));
-    push('land', ext * p.landscape * m.landC, { block: bl.id, acts: ['land'] });
+    push('land', ext * p.landscape * m.landC, { block: bl.id, acts: ['land'], line: 'land', qty: ext });
   });
   const direct = items.reduce((s, x) => s + x.amount, 0);
 

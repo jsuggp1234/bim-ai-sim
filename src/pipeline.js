@@ -10,6 +10,8 @@ import { detect } from './sim/clash.js';
 import { register, monteCarlo, exposure, exposureTimeline } from './sim/risk.js';
 import { store, currentSite, factsFor, paramsForSite } from './store.js';
 import { condFromFacts } from './sim/sitefit.js';
+import { confidence } from './sim/confidence.js';
+import { defaultSiteFor } from './sim/ifcmodel.js';
 
 // 용도·택지마다 따로 저장하는 설정의 열쇠
 export const projKey = (s = store.get()) => `${s.use || 'housing'}@${currentSite(s).id}`;
@@ -32,14 +34,24 @@ export function optProc(x, pp) {
     mepLagFl: (pp.mepLagFl ?? 4) + (x.lagAdd || 0), facadeLagFl: (pp.facadeLagFl ?? 8) + (x.lagAdd || 0) };
 }
 
+// 설계 모델(IFC)을 불러온 경우의 대지: 위치·지반·주변 맥락은 고른 택지 그대로, 면적·비례·방향은 직접 넣은 대지 경계(없으면 건물 둘레 6m)
+export function modelSite(site, m) {
+  const b = m.site || defaultSiteFor(m);
+  return { ...site, area: b.area, aspect: Math.max(1, b.aspect || 1), rot: b.rot ?? 0, off: undefined, fit: undefined, fullArea: b.area, phase: false,
+    netRatio: 100, generic: true, manual: true, model: m.name, boundary: b.src };
+}
+
 let memo = {};
 export function pipeline(over = {}) {
   const s = store.get();
   const use = s.use || 'housing';
-  const housing = isHousingGen(use);
-  const site = currentSite(s);
+  const M0 = over.model !== undefined ? over.model : s.model;
+  const housing = isHousingGen(use) && !M0;
+  const site = M0 ? modelSite(currentSite(s), M0) : currentSite(s);
   // 매스 단계를 거치지 않고 온 경우에도 그 택지의 물량·층수 기본값으로 계산한다 (예전에는 용산 기본값 6,000호·55층이 들어갔다)
-  const mp = housing ? { ...MASS_D, ...(s.mass || paramsForSite(site, MASS_D)), ...(over.mass || {}), site, use }
+  // 설계 모델이 있으면 생성 규칙 대신 모델의 층·면적으로 건물 한 동을 놓는다 (주거도 같은 생성기)
+  const mp = M0 ? { ...(XDEF[use] || {}), basement: M0.basement.length, avgUnit: site.avgUnit || 84, model: M0, site, use }
+    : housing ? { ...MASS_D, ...(s.mass || paramsForSite(site, MASS_D)), ...(over.mass || {}), site, use }
     : { ...(XDEF[use] || {}), ...((s.massx || {})[use] || {}), ...(over.mass || {}), site, use };
   const ms = { ...methodState(s), ...(over.methods || {}) };
   const opt = over.noOpt ? null : optState(s);
@@ -86,6 +98,11 @@ export function pipeline(over = {}) {
         m.risk = { ctx, reg, mc: monteCarlo(reg, m.S, m.E, m.M.fx), mc0: monteCarlo(reg, m.S, m.E, m.M.fx, { mode: 'raw' }), tl: exposureTimeline(reg, m.S) };
       }
       return m.risk;
+    },
+    // 숫자의 근거: 공기·공사비 범위(P10~P90, 모델 오차 포함)·근거 현장 수·신뢰도 등급
+    conf() {
+      if (!m.conf || m.conf.r !== m.risk) { const r = this.risk(); m.conf = { r, v: confidence(this) }; }
+      return m.conf.v;
     },
   };
 }

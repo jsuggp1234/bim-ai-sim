@@ -17,7 +17,9 @@ const PAGES = {
   use: () => import('./pages/use.js'),
   site: () => import('./pages/sitekr.js'),
   seoul: () => import('./pages/site.js'),
-  mass: () => (isHousingGen(store.get().use || 'housing') ? import('./pages/mass.js') : import('./pages/massx.js')),
+  // 설계 모델(IFC)을 불러왔으면 매스 단계는 그 모델 화면
+  mass: () => (store.get().model ? import('./pages/model.js') : isHousingGen(store.get().use || 'housing') ? import('./pages/mass.js') : import('./pages/massx.js')),
+  model: () => import('./pages/model.js'),
   schedule: () => import('./pages/schedule.js'),
   method: () => import('./pages/method.js'),
   process: () => import('./pages/process.js'),
@@ -35,7 +37,7 @@ const STEPS = [
   ['risk', '07', 'Risk'],
 ];
 // 단계에 딸린 화면 (머리글에서는 부모 단계로 표시)
-const PARENT = { seoul: 'site', schedule: 'mass' };
+const PARENT = { seoul: 'site', schedule: 'mass', model: 'mass' };
 const page = document.getElementById('page');
 let cleanup = null, token = 0, current = null;
 
@@ -137,7 +139,7 @@ function stageSummary(name) {
     const R = pipeline();
     const { gen, S, E, C } = R;
     const housing = !gen.x;
-    if (name === 'mass') {
+    if (name === 'mass' || name === 'model') {
       if (housing) return [['동', fmt(gen.bldgs.filter(b => b.kind !== 'basement').length) + '동'], ['세대', fmt(gen.totals.units) + '세대'], ['최고 층수', Math.max(...gen.bldgs.map(b => b.storeys)) + '층'], ['지상 연면적', fmt(gen.totals.gfaAbove / 1e4, 1) + '만㎡']];
       const t = gen.totals;
       return [['용도', R.u.name], ['동·시설', fmt(gen.bldgs.filter(b => b.kind !== 'basement').length) + '개'], ['연면적', fmt((t.gfaAbove + (t.gfaBelow || 0)) / 1e4, 1) + '만㎡'], ['최고 높이', fmt(t.maxH || 0, 0) + 'm']];
