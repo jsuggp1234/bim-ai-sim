@@ -34,11 +34,11 @@ export function mount(root) {
 
   const housing = !R.gen.x;
   root.innerHTML = head({
-    n: 5, key: 'PROCESS', title: '언제, 어떤 순서로', status: 'BIM × 4D LINKED',
+    n: 5, key: 'PROCESS', title: 'Process', status: 'BIM × 4D LINKED',
     dim: `${escH(site.name)} · ${R.u.name} · ${R.gen.blocks.length}개 블록 · 작업 ${fmt(R.S.acts.length)}건`,
     desc: `지반조사부터 시운전·준공까지 블록·동·층 단위 공정을 BIM 매스에 연결해 3D로 재생합니다. 04단계에서 고른 공법이 사이클·기간을 바꾸고, 크레인 반경·인접 굴착·공종 적층·차량·소음 간섭을 자동으로 찾아 AI가 착공 순서와 시차를 최적화합니다.`,
     stats: [['총 공기', '<b id="k-mo">—</b>', '<span id="k-mo2">MONTHS</span>'], ['간섭 (미해결)', '<b id="k-cl">—</b>', '<span id="k-cl2"></span>'], ['착공 전 탐지율', '<b id="k-det">—</b>', '<span id="k-det2"></span>']],
-    actions: `<a class="btn ghost" href="#/method">← 04 공법</a><a class="btn acc" href="#/budget">06 5D 예산 <span class="ar">→</span></a>`,
+    actions: `<a class="btn ghost" href="#/method">← Method</a><a class="btn acc" href="#/budget">Cost <span class="ar">→</span></a>`,
   }) + `
   <section class="ws proc" id="p-ws" aria-label="4D 공정 작업 화면">
     <div class="stage" id="p-stage"></div>

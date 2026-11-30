@@ -25,13 +25,13 @@ const PAGES = {
 };
 const ALIAS = { next: 'process', '': 'intro', home: 'intro', methods: 'method' };
 const STEPS = [
-  ['use', '01', '용도'],
-  ['site', '02', '입지'],
-  ['mass', '03', '매스'],
-  ['method', '04', '공법·재료'],
-  ['process', '05', '4D·간섭'],
-  ['budget', '06', '5D 예산'],
-  ['risk', '07', '위험 예측'],
+  ['use', '01', 'Use'],
+  ['site', '02', 'Site'],
+  ['mass', '03', 'Mass'],
+  ['method', '04', 'Method'],
+  ['process', '05', 'Process'],
+  ['budget', '06', 'Cost'],
+  ['risk', '07', 'Risk'],
 ];
 // 단계에 딸린 화면 (머리글에서는 부모 단계로 표시)
 const PARENT = { seoul: 'site', schedule: 'mass' };

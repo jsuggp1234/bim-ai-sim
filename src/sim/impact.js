@@ -76,7 +76,6 @@ export function wpWindows(S, main) {
     return { s: Math.min(...xs.map(a => a.start)), e: Math.max(...xs.map(a => a.end)) };
   };
   const st = A('struct', 1) || { s: S.end * 0.4, e: S.end * 0.8 };
-  const sub = (f0, f1) => ({ s: st.s + (st.e - st.s) * f0, e: st.s + (st.e - st.s) * f1 });
   const wall = A('wall'), earth = A('earth');
   return {
     survey: A('survey') || { s: 0, e: 40 },
@@ -84,28 +83,51 @@ export function wpWindows(S, main) {
     wall, support: earth, excav: earth,
     water: wall && earth ? { s: wall.s, e: earth.e } : wall || earth,
     found: A('found'), base: A('base'),
-    frame: st, form: sub(0.42, 0.52), conc: sub(0.5, 0.58), lift: st,
+    frame: st, form: st, conc: st, lift: st,
     skin: A('skin', 1), mep: A('mep', 1),
     plan: { s: 0, e: S.end }, qa: { s: 0, e: S.end },
     prep: A('prep'), fin: A('fin', 1), comm: A('comm', 1), land: A('land'),
     ...subWindows(S, st, A, wall, earth),
   };
 }
-// 세부 공종: 큰 공정(골조·외장·설비·마감) 안에서 실제로 일하는 구간
+// 세부 공종: 큰 공정(골조·외장·설비·마감) 안에서 실제로 일하는 구간.
+// 같은 묶음의 세부 공종은 차례로 이어지는 구간을 나눠 가진다. 예전에는 서로 겹친 창을 하나씩 재생해, 다음 공종으로 넘어가면 건물이 처음부터 다시 올라갔다
 function subWindows(S, st, A, wall, earth) {
   const found = A('found'), base = A('base'), skin = A('skin', 1), mep = A('mep', 1), fin = A('fin', 1), comm = A('comm', 1);
   const part = (w, f0, f1) => (w ? { s: w.s + (w.e - w.s) * f0, e: w.s + (w.e - w.s) * f1 } : null);
-  const span = (a, b) => (a && b ? { s: Math.min(a.s, b.s), e: Math.max(a.e, b.e) } : a || b);
   const roofS = st.e, roofE = skin ? Math.max(st.e + 20, Math.min(skin.e, st.e + 45)) : st.e + 30;
+  const mepE = mep ? mep.e : st.e + 60;
   return {
-    bwp: span(found, base) || part(st, 0, 0.1),
-    rebar: part(st, 0.28, 0.48), pour: part(st, 0.46, 0.62), steel: part(st, 0.08, 0.6),
+    // 지하 방수: 기초 매트 무렵 바닥 방수 → 지하 외벽을 따라 올라간다
+    bwp: found && base ? { s: found.s + (found.e - found.s) * 0.6, e: base.s + (base.e - base.s) * 0.3 } : found || base || part(st, 0, 0.1),
+    // 외장 → 단열 → 창호 (외장 창을 차례로 나눔), 지붕 방수는 골조가 끝난 뒤
+    insul: part(skin, 0.4, 0.7), glaz: part(skin, 0.7, 1), roof: { s: roofS, e: roofE },
+    // 설비: 배관 → 덕트 → 소방 → 전기 → 통신 (설비 창을 차례로 나눔), 승강기는 설비 막바지부터 시운전까지
+    plumb: part(mep, 0.2, 0.4), hvac: part(mep, 0.4, 0.58), fire: part(mep, 0.58, 0.74), elec: part(mep, 0.74, 0.88), ict: part(mep, 0.88, 1),
+    elev: comm ? { s: Math.min(mepE - 1, Math.max(st.e, mepE - 40)), e: Math.max(mepE, comm.s + (comm.e - comm.s) * 0.6) } : { s: mepE - 20, e: mepE + 20 },
+    // 마감: 칸막이 → 바닥 → 천장 → 도장
+    part: part(fin, 0, 0.3), floor: part(fin, 0.3, 0.55), ceil: part(fin, 0.55, 0.8), paint: part(fin, 0.8, 1),
+    // 골조 세부(철골·거푸집·철근·타설)와 호이스트는 진행 표시용으로 골조 창 전체를 쓰고, 재생 구간은 playWindows가 나눈다
+    rebar: st, pour: st, steel: st,
     hoist: { s: st.s + (st.e - st.s) * 0.25, e: fin ? fin.e : st.e + 120 },
-    glaz: part(skin, 0, 0.75), insul: part(skin, 0.1, 0.9), roof: { s: roofS, e: roofE },
-    hvac: part(mep, 0, 0.8), plumb: part(mep, 0.05, 0.75), fire: part(mep, 0.2, 0.9), elec: part(mep, 0.1, 1), ict: part(mep, 0.55, 1),
-    elev: mep && comm ? { s: mep.s + (mep.e - mep.s) * 0.6, e: comm.e } : comm,
-    part: part(fin, 0, 0.55), floor: part(fin, 0.2, 0.75), ceil: part(fin, 0.35, 0.85), paint: part(fin, 0.55, 1),
   };
+}
+// 재생 구간: 공종을 확정 순서대로 볼 때 앞 공종이 끝난 곳에서 다음 공종이 이어지게 한다 (진행 표시용 창 W와 따로)
+export function playWindows(W) {
+  const out = {};
+  const part = (w, f0, f1) => (w ? { s: w.s + (w.e - w.s) * f0, e: w.s + (w.e - w.s) * f1 } : null);
+  const st = W.frame, earth = W.excav, wall = W.wall;
+  // 흙막이 벽 → 차수(벽이 닫힌 뒤 그라우팅·양수 시작) → 굴착 → 지보
+  let we = null;
+  if (wall) { we = earth ? Math.max(wall.s + 1, Math.min(wall.e, earth.s)) : wall.e; out.wall = { s: wall.s, e: we }; out.water = { s: we, e: we + Math.max(3, earth ? (earth.e - earth.s) * 0.08 : 5) }; }
+  if (earth) { const em = earth.s + (earth.e - earth.s) * 0.5, s0 = Math.min(em - 1, out.water ? out.water.e : earth.s); out.excav = { s: s0, e: em }; out.support = { s: em, e: earth.e }; }
+  if (st) {
+    // 크레인 설치 → 골조(한 층 사이클을 자세히) → 철골 → 거푸집 → 철근 → 콘크리트 → 타설 → 호이스트: 건물이 한 번만 끝까지 올라간다
+    Object.assign(out, { lift: part(st, 0, 0.06), frame: part(st, 0.06, 0.34), steel: part(st, 0.34, 0.44), form: part(st, 0.44, 0.56), rebar: part(st, 0.56, 0.68), conc: part(st, 0.68, 0.76), pour: part(st, 0.76, 0.9), hoist: part(st, 0.9, 1) });
+  }
+  if (W.skin) out.skin = part(W.skin, 0, 0.4);
+  if (W.mep) out.mep = part(W.mep, 0, 0.2);
+  return out;
 }
 
 // ---------- 공학 추정 (판정 근거 수치) ----------

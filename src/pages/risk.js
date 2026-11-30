@@ -29,11 +29,11 @@ export function mount(root) {
   let alive = true;
 
   root.innerHTML = head({
-    n: 7, key: 'RISK', title: '무엇이 어긋날 수 있나', status: 'MONTE CARLO · 2,000 RUNS',
+    n: 7, key: 'RISK', title: 'Risk', status: 'MONTE CARLO · 2,000 RUNS',
     dim: `${escH(R.site.name)} · ${R.u.name} · 위험 ${K.reg.length}종 감지`,
     desc: 'BIM 물량(굴착량·층수·부재), 4D 공정(장마·동절기에 걸린 공종), 현장 조건(지반·지하수·인접 건물·지역), 고른 공법과 남은 공정 간섭을 읽어 위험마다 발생 가능성(P)과 영향(I)을 매깁니다. 위험이 실제로 일어나는 경우를 2,000번 뽑아 공기와 공사비의 확률 분포를 만들고, AI는 위험을 가장 많이 줄이는 공법 교체안을 찾아 제안합니다.',
     stats: [['P80 공기', '<b id="k-p80">—</b>', '<span id="k-p80s"></span>'], ['P80 공사비', '<b id="k-c80">—</b>', '<span id="k-c80s"></span>'], ['계획 공기 내 준공 확률', '<b id="k-on">—</b>', '<span id="k-ons"></span>']],
-    actions: `<a class="btn ghost" href="#/budget">← 06 5D 예산</a><button type="button" class="btn ghost" id="rk-csv">위험 등록부 CSV</button><a class="btn acc" href="#lv-sec">AI 대응안 보기 <span class="ar">→</span></a>`,
+    actions: `<a class="btn ghost" href="#/budget">← Cost</a><button type="button" class="btn ghost" id="rk-csv">위험 등록부 CSV</button><a class="btn acc" href="#lv-sec">AI 대응안 보기 <span class="ar">→</span></a>`,
   }) + `
   <div class="wrap">
     <section class="sx-sec" aria-label="위험 등록부와 매트릭스">

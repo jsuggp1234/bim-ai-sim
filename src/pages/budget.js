@@ -36,11 +36,11 @@ export function mount(root) {
   if (!store.get().cost) store.set({ cost: { ...P5_DEFAULTS } });
 
   root.innerHTML = head({
-    n: 6, key: 'COST', title: '얼마가 들까', status: 'BIM QUANTITY × 4D TIME',
+    n: 6, key: 'COST', title: 'Cost', status: 'BIM QUANTITY × 4D TIME',
     dim: `${escH(R.site.name)} · ${R.u.name} · 공종 내역 ${fmt(R.E.items.length)}건`,
     desc: 'BIM 물량(층별 바닥면적·외벽·굴토·흙막이·지하층·설비)에 공종 단가와 04단계 공법 계수를 곱해 직접공사비를 만들고, 05단계 공정의 작업 기간에 나눠 얹어 월별 기성과 누계 S커브를 그립니다. 단가는 2026년 기준이며 작업 시점까지 물가상승을 반영합니다.',
     stats: [['총공사비', `<b>${won(R.E.total)}</b>`, 'TOTAL'], ['㎡당', `<b>${fmt(R.E.perM2, 0)}</b>`, '만원 / ㎡'], ['월 최대 기성', `<b>${won(R.E.peak.total)}</b>`, 'PEAK MONTH']],
-    actions: `<a class="btn ghost" href="#/process">← 05 4D·간섭</a><a class="btn acc" href="#/risk">07 위험 예측 <span class="ar">→</span></a>`,
+    actions: `<a class="btn ghost" href="#/process">← Process</a><a class="btn acc" href="#/risk">Risk <span class="ar">→</span></a>`,
   }) + `
   <div class="wrap p5">
     <div class="p5-main">

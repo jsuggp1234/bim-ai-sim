@@ -14,9 +14,7 @@ export function head({ title, dim, desc, stats = [], actions = '' }) {
   return `<header class="sx-head">
     <div class="sx-head-l">
       <div class="sx-guide" data-guide hidden></div>
-      <h1 class="sx-title">${title}<span class="pd">.</span></h1>
-      ${dim ? `<p class="sx-dim">${dim}</p>` : ''}
-      ${desc ? moreDesc(desc) : ''}
+      <div class="sx-tl"><h1 class="sx-title">${title}<span class="pd">.</span></h1>${dim || desc ? `<p class="sx-dim">${[dim, desc].filter(Boolean).join('<br><br>')}</p>` : ''}</div>
       ${actions ? `<div class="sx-act">${actions}</div>` : ''}
     </div>
     ${stats.length ? `<dl class="sx-stats" id="sx-stats">${stats.map(statCell).join('')}</dl>` : ''}

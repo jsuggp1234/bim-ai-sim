@@ -15,7 +15,7 @@ export function mount(root) {
   const $ = (id) => root.querySelector('#' + id);
 
   root.innerHTML = head({
-    n: 1, key: 'USE', title: '무엇을 지을까', status: 'SELECT PROGRAM',
+    n: 1, key: 'USE', title: 'Use', status: 'SELECT PROGRAM',
     dim: `${USES.length}개 시설 용도 · ${USE_CATS.length}개 분류 · 전국 후보지 ${KR_SITES.length}곳`,
     desc: '용도를 고르면 입지 평가 기준과 가중치, 부지 규모, 매스 생성 규칙, 구조·공법 후보, 공사비·공기 기준이 함께 정해집니다. 다음 단계에서 이 용도에 맞는 전국 후보지를 순위로 봅니다.',
     stats: [['용도', `<b data-cu="${USES.length}">0</b>`, 'USE TYPES'], ['후보지', `<b data-cu="${KR_SITES.length}">0</b>`, 'SITES · 18 REGIONS'], ['평가 기준', `<b data-cu="${CRIT_KEYS.length}">0</b>`, 'CRITERIA']],

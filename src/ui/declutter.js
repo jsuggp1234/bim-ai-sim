@@ -52,6 +52,8 @@ function scan(root) {
   if (!root.querySelectorAll) return;
   root.querySelectorAll(TIP_SEL).forEach(tipify);
   root.querySelectorAll(ICON_BTN_SEL).forEach(iconBtn);
+  // '이 단계 설명' 접기는 없애고 설명은 ⓘ 하나로
+  root.querySelectorAll('details.sx-more:not([open])').forEach(d => { d.open = true; });
   if (root.matches && root.matches(TIP_SEL)) tipify(root);
 }
 

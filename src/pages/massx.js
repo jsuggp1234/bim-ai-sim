@@ -27,11 +27,11 @@ export function mount(root) {
   const GEST = ['tower', 'hospital', 'campus'].includes(u.gen);
 
   root.innerHTML = head({
-    n: 3, key: 'MASS', title: '어떻게 배치할까', status: `${u.code} · ${u.en}`,
+    n: 3, key: 'MASS', title: 'Mass', status: `${u.code} · ${u.en}`,
     dim: `${u.name} · ${escH(site.name)} · 시뮬레이션 구역 ${fmt(site.area / 1e4, 1)}ha${site.phase ? ` (전체 ${fmt(site.fullArea / 1e4, 0)}ha 중 1단계)` : ''}`,
     desc: `용도 생성 규칙이 획지마다 ${u.name}의 주요 동과 지원 시설을 놓습니다. 변수를 바꾸면 3D와 지표가 바로 바뀌고, 다음 단계(공법·4D·5D·위험)가 이 매스로 다시 계산됩니다.`,
     stats: [['<span id="k-kl"></span>', '<b id="k-kv">—</b>', '<span id="k-ku"></span>'], ['지상 연면적', '<b id="k-gfa">—</b>', 'GFA ABOVE'], ['최고 높이', '<b id="k-h">—</b>', 'MAX HEIGHT']],
-    actions: `<a class="btn ghost" href="#/site">← 02 입지</a><a class="btn acc" href="#/method">04 공법·재료 <span class="ar">→</span></a>`,
+    actions: `<a class="btn ghost" href="#/site">← Site</a><a class="btn acc" href="#/method">Method <span class="ar">→</span></a>`,
   }) + `
   <section class="ws" aria-label="3D 매스 작업 화면">
     <div class="stage" id="x-stage"></div>

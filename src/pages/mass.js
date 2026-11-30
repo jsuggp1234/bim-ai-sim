@@ -96,7 +96,7 @@ export function mount(root) {
       <h1 class="sx-title" id="m-title"></h1>
       <p class="sx-dim" id="m-dim"></p>
       ${moreDesc('', 'm-intro')}
-      <div class="sx-act"><a class="btn ghost" href="#/site">← 02 입지</a><a class="btn ghost" href="#/schedule">층별 일람표</a><a class="btn acc" href="#/method">04 공법·재료 <span class="ar">→</span></a></div>
+      <div class="sx-act"><a class="btn ghost" href="#/site">← Site</a><a class="btn ghost" href="#/schedule">층별 일람표</a><a class="btn acc" href="#/method">Method <span class="ar">→</span></a></div>
     </div>
   </header>
   <section class="ws" id="m-ws" aria-label="3D 매스 작업 화면">
@@ -623,7 +623,7 @@ export function mount(root) {
   }
   function renderHeader() {
     const zs = Object.values(makePlan(site).ZONES).map(z => z.name.split('(')[0].trim());
-    $('m-title').innerHTML = `${site.name}<span class="pd">.</span>`;
+    $('m-title').innerHTML = `Mass<span class="pd">.</span>`;
     $('m-dim').textContent = `매스 배치 · 대지 ${fmt(site.area / 1e4, 1)}만㎡ · ${site.region || site.gu || '서울'}`;
     $('m-intro').textContent = site.id === 'yongsan'
       ? '대지 49.5만㎡를 국제업무·업무복합·업무지원(주거) 존으로 나누고, 주동 형식과 높이 계획에 맞춰 동을 놓습니다. 인동간격은 건축법 시행령 제86조 제3항으로 검토하고, 모든 세대의 동지 일조와 한강·남산 조망, 주변 주거의 일조 변화를 계산합니다.'

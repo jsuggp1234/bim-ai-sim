@@ -5,7 +5,7 @@
 // 판정 번호는 2D와 같은 위치(단면 좌표)에 HTML 표식으로 띄운다.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { progAt, focusOf, winFor, lensAt, CUT_WPS, UNDER_WPS } from './buildsim.js';
+import { storyProg, focusOf, winFor, lensAt, CUT_WPS, UNDER_WPS } from './buildsim.js';
 import { WP_BY_ID } from '../sim/methods.js';
 import { dateAt, ym } from '../sim/process.js';
 import { HOIST, elevSpeed } from '../sim/impact-more.js';
@@ -535,7 +535,7 @@ export function createSim3D(host, opts = {}) {
     // ---------- 시각별 갱신 ----------
     function frameAt(st) {
       const { wpId, tau, T } = st;
-      const K = (k) => sc.known.has(k), P = (k) => progAt(sc, k, tau);
+      const K = (k) => sc.known.has(k), P = (k) => storyProg(sc, wpId, k, tau);
       const lifeV = !!st.life; // '현장 사람들' 시점: 땅속 공종이어도 앞쪽을 반투명하게 하지 않는다
       const surveyP = P('survey'), impP = P('improve'), wallP = P('wall'), earthP = P('excav'), foundP = P('found'), baseP = P('base');
       const structP = P('frame'), skinP = P('skin');

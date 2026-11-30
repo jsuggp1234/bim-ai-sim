@@ -67,3 +67,25 @@
 .atlas.kr .at-vec .kr-dots { stroke: rgba(110, 110, 110, .42); stroke-width: calc(2.4px * var(--sk, 1)); }
 .at-vec .v-gu path { stroke: rgba(120, 120, 120, .45); stroke-width: calc(.8px * var(--sk, 1)); stroke-dasharray: calc(3px * var(--sk, 1)) calc(3px * var(--sk, 1)); }
 .at-vec .v-foot circle { fill: rgba(120, 120, 120, .06); stroke-width: calc(1px * var(--sk, 1)); stroke-dasharray: calc(4px * var(--sk, 1)) calc(3px * var(--sk, 1)); }
+
+/* 용도 고르기: 모바일에서는 아이콘 격자 (한 화면에 여러 개, 이름만. 자세한 값은 고른 뒤 아래 설명에서) */
+@media (max-width: 720px) {
+  .u-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .u-card { gap: 4px; padding: 12px 6px 10px; justify-items: center; text-align: center; }
+  .u-card .u-top, .u-card .u-w, .u-card .u-foot, .u-card .u-en { display: none !important; }
+  .u-gl { margin: 0; }
+  .u-gl svg { width: 44px; height: 44px; }
+  .u-name { font-size: 12.5px; line-height: 1.3; word-break: keep-all; }
+}
+@media (max-width: 360px) { .u-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.declutter .sx-more > summary { display: none; }
+.declutter .sx-more { display: inline; margin: 0; }
+@media (max-width: 720px) {
+  body[data-page="use"] .sx-stats { display: none; }
+  .declutter .sx-head h1, .declutter .sx-title { font-size: clamp(30px, 9vw, 40px); }
+}
+/* 제목 옆에 ⓘ 하나 (요약·설명을 함께) */
+.sx-tl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sx-tl .tip-i { width: 26px; height: 26px; }
+.declutter .sx-head { padding-top: 18px; padding-bottom: 14px; }
+@media (max-width: 720px) { .declutter .sx-head { gap: 10px; } .declutter .sx-tabs button { padding: 8px 10px; font-size: 13px; } }

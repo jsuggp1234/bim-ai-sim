@@ -2,7 +2,7 @@
 // 4D 공정의 실제 일정(대표 블록·대표 동)을 따라 착공 후 τ일의 현장을 그린다: 지층·지하수·인접 건물·도로,
 // 고른 공법의 장비와 시공 순서, 그리고 판정 엔진(sim/impact.js)이 찾은 간섭 위치에 번호 표식.
 // 아직 고르지 않은 공종은 그리지 않거나 점선(미정)으로만 둔다.
-import { sectionGeom, wpWindows, wallMove, anchorLen, craneX, ppv, ppvLimit } from '../sim/impact.js';
+import { sectionGeom, wpWindows, playWindows, wallMove, anchorLen, craneX, ppv, ppvLimit } from '../sim/impact.js';
 import { WP_BY_ID } from '../sim/methods.js';
 import { dateAt, ym } from '../sim/process.js';
 import { MORE } from '../sim/wps-more.js';
@@ -30,7 +30,7 @@ let CUR = null; // 지금 그리는 프레임의 맥락 (장비가 차로를 쓰
 // ---------- 장면 ----------
 export function makeScene(R, known) {
   const G = sectionGeom(R.gen, R.d);
-  const W = wpWindows(R.S, G.main);
+  const W = wpWindows(R.S, G.main), PW = playWindows(W);
   const cond = R.cond, d = R.d, adj = cond.adj;
   // 지도에서 대지 둘레를 읽었으면 가장 가까운 건물의 실제 높이·도로 폭을 쓴다. 150m 안에 건물이 없으면(adjOpen) 낮은 먼 시설로 둔다
   const open = cond.adjOpen === true, urban = !open && adj < 30;
@@ -51,7 +51,7 @@ export function makeScene(R, known) {
   const city = streetModel({ pw: G.pw, adj, noise: cond.noise, ground: g, nb, seed: R.site.id, roadW: cond.fromMap ? cond.roadW : 0, roadName: cond.fromMap ? cond.roadName : '' });
   return {
     city,
-    R, G, W, cond, d, fx: R.fx, ids: { ...R.fx.ids }, qa: R.fx.qa || [], nb, strata, softBot, dv,
+    R, G, W, PW, cond, d, fx: R.fx, ids: { ...R.fx.ids }, qa: R.fx.qa || [], nb, strata, softBot, dv,
     known: new Set(known), mv: wallMove(R.fx.ids, R.fx, d, cond), floors, NF: floors.length,
     t0: R.S.t0, end: R.S.end, phases: R.S.phases, use: R.u,
     wallTh: { dwall: 1.0, scw: 0.8, cip: 0.6, hpile: 0.35, sheet: 0.3, nail: 0.15, open: 0 }[R.fx.ids.wall] ?? 0.6,
@@ -169,12 +169,23 @@ function camera(roi, under) {
 
 // 공종의 재생 창 (일). 겹치는 공정은 단면에서 이야기 순서대로 보이도록 앞 공정이 다음 공정 시작 전에 끝나게 한다
 export function winFor(sc, wpId) {
-  const W = sc.W, w = W[wpId];
+  const W = sc.W, w = (sc.PW && sc.PW[wpId]) || W[wpId];
   if (wpId === 'improve' && !w) { const s = W.survey ? W.survey.e : 0; return { s, e: s + 1, skip: true }; }
   if (!w) return { s: 0, e: 1, skip: true };
   return { s: w.s, e: Math.max(w.s + 1, w.e) };
 }
 export const progAt = (sc, k, t) => prog(sc, k, t);
+// 이야기 순서: 지금 보는 공종보다 앞 단계 공정은 끝난 모습, 뒤 단계 공정은 시작 전 모습으로 그린다.
+// 실제로는 공정이 겹치지만(설비가 골조 몇 층 아래를 따라감), 한 공종을 볼 때 다른 공정이 함께 움직이면 순서가 뒤섞여 보인다.
+// 같은 단계 안(골조 세부, 설비 세부 등)은 실제 날짜대로. 호이스트·크레인처럼 오래 서 있는 장비와 관리 공종(plan·qa)은 날짜대로.
+export const STAGE = { survey: 0, prep: 1, improve: 2, wall: 3, water: 3, excav: 4, support: 4, found: 5, bwp: 6, base: 7,
+  lift: 8, frame: 8, steel: 8, form: 8, rebar: 8, conc: 8, pour: 8, hoist: 8, skin: 9, insul: 9, glaz: 9, roof: 10,
+  mep: 11, plumb: 11, hvac: 11, fire: 11, elec: 11, ict: 11, elev: 12, part: 13, floor: 13, ceil: 13, paint: 13, fin: 13, land: 14, comm: 15 };
+export function storyProg(sc, wpId, k, t) {
+  const a = STAGE[wpId], b = STAGE[k];
+  if (a == null || b == null || k === 'hoist' || k === 'lift' || a === b) return prog(sc, k, t);
+  return b < a ? 1 : 0;
+}
 
 // ---------- 시간 렌즈 ----------
 // 층마다 되풀이되는 골조 공종은 재생 시간을 날짜에 고르게 나누지 않는다. 한 층에서 그 작업이 실제로 어떻게 진행되는지를
@@ -185,7 +196,7 @@ export const stageOf = (fr) => (fr < CYC[0] ? 0 : fr < CYC[1] ? 1 : fr < CYC[2] 
 // 공종별로 자세히 볼 구간 [사이클 시작, 끝, 재생 비율]
 const LENS = {
   frame: [[0, 0.35, 0.24], [0.35, 0.6, 0.16], [0.6, 0.78, 0.2], [0.78, 1, 0.12]],
-  lift: [[0, 1, 0.7]], steel: [[0, 0.6, 0.5], [0.6, 1, 0.2]],
+  steel: [[0, 0.6, 0.5], [0.6, 1, 0.2]],
   form: [[0, 0.35, 0.64]], rebar: [[0.35, 0.6, 0.64]],
   pour: [[0.6, 0.78, 0.54], [0.78, 1, 0.14]], conc: [[0.6, 0.78, 0.5], [0.78, 1, 0.18]],
 };
@@ -370,7 +381,7 @@ export function frame(sc, wpId, p, T, roi, marks = [], opts = {}) {
   const at = {}; // 표식 위치 (미터)
   const xMin = cam.xw(0), xMax = cam.xw(VW), eMaxV = cam.ew(0), eMinV = cam.ew(VH);
   // 진행률
-  const P = (k) => prog(sc, k, tau);
+  const P = (k) => storyProg(sc, wpId, k, tau);
   const surveyP = P('survey'), impP = P('improve'), wallP = P('wall'), earthP = P('excav'), foundP = P('found'), baseP = P('base'), structP = P('frame'), skinP = P('skin'), mepP = P('mep');
   const depth = G.depth, pw = G.pw, open = ids.wall === 'open' && K('wall');
   const topdown = K('support') && ids.support === 'topdown';

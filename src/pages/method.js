@@ -81,14 +81,14 @@ export function mount(root) {
   <section class="sws" id="wz-sec" aria-label="공법·재료 시공 시뮬레이터">
     <header class="sws-top">
       <a class="sws-back" href="#/mass" title="03 매스로" aria-label="03 매스로">←</a>
-      <div class="sws-t"><h1>어떻게 지을까<span class="pd">.</span></h1><span class="sws-dim">${escH(R.site.name)} · ${R.u.name} · ${N}개 공종 · ${nOpt}개 공법</span></div>
+      <div class="sws-t"><h1>Method<span class="pd">.</span></h1><span class="sws-dim">${escH(R.site.name)} · ${R.u.name} · ${N}개 공종 · ${nOpt}개 공법</span></div>
       <nav class="sws-strip" id="strip" aria-label="공종 진행 (누르면 그 공종으로)"></nav>
       <dl class="sws-k">
         <div><dt>확정</dt><dd id="k-done">—</dd><span id="k-done2"></span></div>
         <div><dt>공기</dt><dd id="k-mo">—</dd><span id="k-mo2"></span></div>
         <div><dt>공사비</dt><dd id="k-cost">—</dd><span id="k-cost2"></span></div>
       </dl>
-      <a class="btn acc sm" id="go-next" href="#/process">05 4D·간섭 <span class="ar">→</span></a>
+      <a class="btn acc sm" id="go-next" href="#/process">Process <span class="ar">→</span></a>
     </header>
     <aside class="sws-nav" aria-label="공종 순서">
       <div class="sws-ph"><b>공종</b><span class="hint">지반조사부터 차례로 확정</span><button type="button" class="sws-tog" data-tog="nav" aria-label="공종 목록 접기" title="접기">‹</button></div>

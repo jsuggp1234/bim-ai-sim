@@ -19,11 +19,11 @@ export function mount(root) {
   let all = [], ranked = [], atlas = null, alive = true;
 
   root.innerHTML = head({
-    n: 2, key: 'SITE', title: '어디에 지을까', status: `PROGRAM ${u.code} · ${u.en}`,
+    n: 2, key: 'SITE', title: 'Site', status: `PROGRAM ${u.code} · ${u.en}`,
     dim: `${u.name} · 전국 후보지 ${KR_SITES.length}곳 평가`,
     desc: `후보지마다 ${CRIT_KEYS.length}개 항목을 0–100점으로 매기고 ${u.name} 가중치로 합칩니다. 부지 성격(산단·도심·항만 등)이 용도와 맞지 않거나 면적이 모자라면 후보에서 뺍니다. 가중치를 바꾸면 순위가 바로 다시 계산됩니다.`,
     stats: [['적합 후보지', '<b id="k-n">—</b>', 'ELIGIBLE'], ['1순위 적합도', '<b id="k-top">—</b>', 'TOP SCORE'], ['시도', '<b id="k-reg">—</b>', 'REGIONS']],
-    actions: `<a class="btn ghost" href="#/use">← 01 용도</a>`,
+    actions: `<a class="btn ghost" href="#/use">← Use</a>`,
   }) + `
   <section class="atlas kr" id="atlas" aria-label="전국 후보지 지도">
     <div class="atlas-map" id="map"></div>

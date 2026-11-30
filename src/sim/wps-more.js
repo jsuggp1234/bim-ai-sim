@@ -579,10 +579,13 @@ export const MORE = {
 };
 
 // 공종 순서와 묶음 (확정 순서 = 이 순서)
-export const ORDER = ['survey', 'improve', 'prep', 'wall', 'support', 'water', 'excav', 'found', 'bwp', 'base',
-  'frame', 'form', 'rebar', 'conc', 'pour', 'steel', 'lift', 'hoist',
+// 실제 현장 순서: 지반조사(설계 단계) → 가설·착공 → 지반 개량 → 흙막이 벽 → 차수 → 굴착 ↔ 지보(단마다 번갈아) → 기초 → 지하 방수 → 지하 골조
+// → 타워크레인 설치 → 골조(철골 세우기 → 거푸집 → 철근 → 콘크리트 → 타설·양생, 층마다 반복) → 호이스트
+// → 외장 → 단열 → 창호 → 지붕 방수 → 설비(배관 → 덕트 → 소방 → 전기 → 통신) → 승강기 → 칸막이 → 바닥 → 천장 → 도장 → 조경 → 시운전·사용승인
+export const ORDER = ['survey', 'prep', 'improve', 'wall', 'water', 'excav', 'support', 'found', 'bwp', 'base',
+  'lift', 'frame', 'steel', 'form', 'rebar', 'conc', 'pour', 'hoist',
   'skin', 'glaz', 'insul', 'roof',
-  'mep', 'hvac', 'plumb', 'fire', 'elec', 'ict', 'elev',
+  'mep', 'plumb', 'hvac', 'fire', 'elec', 'ict', 'elev',
   'part', 'floor', 'ceil', 'paint', 'land', 'comm',
   'plan', 'qa'];
 export const GROUPS = [

@@ -41,7 +41,7 @@ test('시간 렌즈: 고층 골조 공종은 한 층의 그 단계를 재생의 
   const sc = scene('office');
   assert.ok(sc.NF >= 20);
   const want = { form: 0, rebar: 1, pour: 2 };
-  ['frame', 'form', 'rebar', 'pour', 'conc', 'steel', 'lift'].forEach(wp => {
+  ['frame', 'form', 'rebar', 'pour', 'conc', 'steel'].forEach(wp => {
     const L = lensFor(sc, wp);
     assert.ok(L, `${wp}: 렌즈가 있어야 한다`);
     assert.ok(L.d1 - L.d0 >= 0.5, `${wp}: 자세히 구간 ${(L.d1 - L.d0).toFixed(2)}`);
@@ -179,4 +179,22 @@ test('매스 낮 장면 색: palette.js의 LIGHT가 styles.css 밝은 화면 --s
   // 계획 건물 재료 색은 두 테마 모두에 있어야 한다
   const dark = css.slice(css.indexOf(':root:not([data-theme="light"]) {'));
   ['--s-pj-res', '--s-pj-base', '--s-pj-office', '--s-pj-mech', '--s-pj-glass'].forEach(k => { assert.ok(blk.includes(k + ':'), k); assert.ok(dark.includes(k + ':'), k + ' dark'); });
+});
+
+test('공종을 확정 순서대로 재생하면 날짜가 되감기지 않고, 앞 단계 공정은 끝난 모습·뒤 단계는 시작 전 모습이다', async () => {
+  const { WPS } = await import('../src/sim/methods.js');
+  const { storyProg, STAGE } = await import('../src/ui/buildsim.js');
+  for (const id of ['housing', 'office']) {
+    const sc = scene(id);
+    // 같은 묶음(골조·외장·설비·마감) 안 세부 공종: 다음 공종의 재생 시작이 앞 공종 시작보다 뒤 (건물이 처음부터 다시 오르지 않는다)
+    const seq = [['lift', 'frame', 'steel', 'form', 'rebar', 'conc', 'pour', 'hoist'], ['skin', 'insul', 'glaz'], ['mep', 'plumb', 'hvac', 'fire', 'elec', 'ict'], ['part', 'floor', 'ceil', 'paint'], ['wall', 'water', 'excav', 'support']];
+    seq.forEach(ids => { for (let i = 1; i < ids.length; i++) { const a = winFor(sc, ids[i - 1]), b = winFor(sc, ids[i]); if (a.skip || b.skip) continue; assert.ok(b.s >= a.e - 1e-6, `${id}: ${ids[i - 1]}(${a.s.toFixed(0)}~${a.e.toFixed(0)}) → ${ids[i]}(${b.s.toFixed(0)}~)`); } });
+    // 설비·마감을 보는 동안 골조는 다 올라가 있고, 골조를 보는 동안 설비·외장·마감은 아직 없다
+    WPS.forEach(w => {
+      if (STAGE[w.id] == null) return;
+      const t = (winFor(sc, w.id).s + winFor(sc, w.id).e) / 2;
+      if (STAGE[w.id] > STAGE.frame) assert.equal(storyProg(sc, w.id, 'frame', t), 1, `${w.id}: 골조`);
+      if (STAGE[w.id] <= STAGE.frame) ['skin', 'mep', 'fin', 'comm'].forEach(k => assert.equal(storyProg(sc, w.id, k, t), 0, `${w.id}: ${k}`));
+    });
+  }
 });

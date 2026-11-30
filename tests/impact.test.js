@@ -38,7 +38,11 @@ const OPT_OK = (wp, opt) => WPS.find(w => w.id === wp)?.opts.some(o => o.id === 
 test('확정 순서는 지반조사부터 37개 공종 전부, 묶음 6개가 순서를 빈틈없이 덮는다', () => {
   assert.equal(WP_ORDER.length, 37);
   assert.equal(WP_ORDER[0], 'survey');
-  assert.equal(WP_ORDER[1], 'improve');
+  assert.equal(WP_ORDER[1], 'prep');
+  // 실제 현장 순서: 굴착 → 지보, 크레인 → 골조 → 거푸집 → 철근 → 타설, 설비 → 승강기, 마감 → 조경 → 준공
+  const at = (id) => WP_ORDER.indexOf(id);
+  [['wall', 'water'], ['water', 'excav'], ['excav', 'support'], ['found', 'bwp'], ['bwp', 'base'], ['base', 'lift'], ['lift', 'frame'], ['form', 'rebar'], ['rebar', 'pour'],
+    ['pour', 'skin'], ['roof', 'mep'], ['plumb', 'hvac'], ['ict', 'elev'], ['elev', 'part'], ['paint', 'land'], ['land', 'comm']].forEach(([a, b]) => assert.ok(at(a) < at(b), `${a} → ${b}`));
   assert.deepEqual(new Set(WP_ORDER), WP_IDS);
   assert.deepEqual(GROUPS.flatMap(g => g.ids), WP_ORDER);
   WPS.forEach((w, i) => { assert.equal(w.code, 'L' + String(i + 1).padStart(2, '0')); assert.ok(GROUPS.find(g => g.k === w.grp), w.id); });
